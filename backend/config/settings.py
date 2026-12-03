@@ -187,6 +187,10 @@ REST_FRAMEWORK = {
     ],
 }
  
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "onboarding@resend.dev")
+RESEND_FROM_NAME = os.getenv("RESEND_FROM_NAME", "Attendance System")
+
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY", "") 
 SENDGRID_FROM_EMAIL = os.getenv("SENDGRID_FROM_EMAIL", "")
 SENDGRID_FROM_NAME = os.getenv("SENDGRID_FROM_NAME", "Attendance System")

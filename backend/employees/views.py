@@ -1,11 +1,14 @@
 import base64
 import binascii
+import json
 import logging
 import os
 import random
 import smtplib
 import string
 import traceback
+import urllib.error
+import urllib.request
 import uuid
 from datetime import datetime
 from email.mime.multipart import MIMEMultipart
@@ -69,6 +72,54 @@ def employee_attendance_marked_today(employee_id: str) -> bool:
 # ─── SendGrid email helper ─────────────────────────────────────────────────────
 
 
+def _send_via_resend(
+    to: str,
+    subject: str,
+    text: str,
+    html: str = "",
+) -> tuple[bool, str]:
+    api_key = getattr(settings, "RESEND_API_KEY", "")
+    from_email = getattr(settings, "RESEND_FROM_EMAIL", "") or "onboarding@resend.dev"
+    from_name = getattr(settings, "RESEND_FROM_NAME", "Attendance System")
+
+    if not api_key:
+        return False, "RESEND_API_KEY not configured"
+
+    payload = json.dumps(
+        {
+            "from": f"{from_name} <{from_email}>",
+            "to": [to],
+            "subject": subject,
+            "text": text,
+            "html": html if html else f"<pre style='font-family:sans-serif'>{text}</pre>",
+        }
+    ).encode("utf-8")
+
+    req = urllib.request.Request(
+        "https://api.resend.com/emails",
+        data=payload,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "AttendanceSystem/1.0",
+        },
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            ok = 200 <= resp.status < 300
+            logger.info("Resend email status to=%s success=%s status=%s", to, ok, resp.status)
+            return ok, "" if ok else f"Resend returned {resp.status}"
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        logger.warning("Resend email failed (%s %s); trying fallback", e.code, body)
+        return False, f"Resend HTTP {e.code}: {body}"
+    except Exception as e:
+        logger.warning("Resend email failed (%s); trying fallback", e)
+        return False, str(e)
+
+
 def _send_via_smtp(
     to: str,
     subject: str,
@@ -119,11 +170,18 @@ def send_email(
     text: str,
     html: str = "",
 ) -> tuple[bool, str]:
+    errors: list[str] = []
+
+    if getattr(settings, "RESEND_API_KEY", ""):
+        resend_ok, resend_err = _send_via_resend(to=to, subject=subject, text=text, html=html)
+        if resend_ok:
+            return True, ""
+        errors.append(f"Resend: {resend_err}")
+
     api_key = getattr(settings, "SENDGRID_API_KEY", "")
     from_email = getattr(settings, "SENDGRID_FROM_EMAIL", "")
     from_name = getattr(settings, "SENDGRID_FROM_NAME", "Attendance System")
 
-    sg_err = ""
     if api_key and from_email:
         try:
             sg = sendgrid.SendGridAPIClient(api_key=api_key)
@@ -143,17 +201,17 @@ def send_email(
             logger.info("Email send status to=%s success=%s status=%s", to, success, response.status_code)
             if success:
                 return True, ""
-            sg_err = f"SendGrid returned {response.status_code}"
+            errors.append(f"SendGrid returned {response.status_code}")
         except Exception as e:
             logger.warning("SendGrid email failed (%s); trying SMTP fallback", e)
-            sg_err = str(e)
-    else:
-        sg_err = "SendGrid not configured"
+            errors.append(f"SendGrid: {e}")
 
     smtp_ok, smtp_err = _send_via_smtp(to=to, subject=subject, text=text, html=html)
     if smtp_ok:
         return True, ""
-    return False, f"{sg_err}; SMTP fallback failed: {smtp_err}"
+    errors.append(f"SMTP: {smtp_err}")
+
+    return False, "; ".join(errors)
 
 
 # ─── OTP email templates ───────────────────────────────────────────────────────
