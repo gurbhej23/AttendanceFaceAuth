@@ -3,15 +3,18 @@ import binascii
 import logging
 import os
 import random
+import smtplib
 import string
 import traceback
 import uuid
 from datetime import datetime
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+from email.utils import formataddr
 
 import pytz
 import sendgrid
 from sendgrid.helpers.mail import Mail, To
-from django.core.mail import EmailMultiAlternatives
 
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -63,90 +66,50 @@ def employee_attendance_marked_today(employee_id: str) -> bool:
     )
 
 
-# ─── Email Dispatcher (SendGrid + SMTP Fallback) ────────────────────────────────
+# ─── SendGrid email helper ─────────────────────────────────────────────────────
 
 
-def send_email_smtp(
+def _send_via_smtp(
     to: str,
     subject: str,
     text: str,
     html: str = "",
 ) -> tuple[bool, str]:
-    """Fallback email sender using Django standard SMTP (e.g. Gmail)."""
-    try:
-        from_email = (
-            getattr(settings, "DEFAULT_FROM_EMAIL", "")
-            or getattr(settings, "EMAIL_HOST_USER", "")
-            or "gurbhejs728@gmail.com"
-        )
-        from_name = getattr(settings, "SENDGRID_FROM_NAME", "Attendance System")
-        sender = f"{from_name} <{from_email}>" if from_name and "@" not in from_name else from_email
+    host = getattr(settings, "EMAIL_HOST", "")
+    port = int(getattr(settings, "EMAIL_PORT", 587) or 587)
+    user = getattr(settings, "EMAIL_HOST_USER", "")
+    password = getattr(settings, "EMAIL_HOST_PASSWORD", "")
+    use_tls = getattr(settings, "EMAIL_USE_TLS", True)
+    from_email = getattr(settings, "SENDGRID_FROM_EMAIL", "") or user
+    from_name = getattr(settings, "SENDGRID_FROM_NAME", "Attendance System")
 
-        msg = EmailMultiAlternatives(
-            subject=subject,
-            body=text,
-            from_email=sender,
-            to=[to],
+    if not host or not user or not password:
+        return False, "SMTP credentials not configured in settings/env"
+
+    try:
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = subject
+        msg["From"] = formataddr((from_name, from_email))
+        msg["To"] = to
+        msg.attach(MIMEText(text, "plain", "utf-8"))
+        msg.attach(
+            MIMEText(
+                html if html else f"<pre style='font-family:sans-serif'>{text}</pre>",
+                "html",
+                "utf-8",
+            )
         )
-        if html:
-            msg.attach_alternative(html, "text/html")
-        msg.send(fail_silently=False)
-        logger.info("SMTP email sent successfully to %s", to)
+
+        with smtplib.SMTP(host, port, timeout=15) as server:
+            if use_tls:
+                server.starttls()
+            server.login(user, password)
+            server.sendmail(from_email, [to], msg.as_string())
+
+        logger.info("SMTP email sent to=%s", to)
         return True, ""
     except Exception as e:
         logger.exception("SMTP email send failed: %s", e)
-        return False, str(e)
-
-
-def send_email_resend(
-    to: str,
-    subject: str,
-    text: str,
-    html: str = "",
-) -> tuple[bool, str]:
-    """HTTP-based email sender via Resend REST API (works on all cloud platforms including Render)."""
-    resend_api_key = str(
-        os.getenv("RESEND_API_KEY", "")
-        or getattr(settings, "RESEND_API_KEY", "")
-        or ""
-    ).strip()
-    if not resend_api_key:
-        return False, "RESEND_API_KEY not set"
-
-    try:
-        import json
-        import urllib.request
-
-        from_email = str(os.getenv("RESEND_FROM_EMAIL", "onboarding@resend.dev")).strip()
-        from_name = str(getattr(settings, "SENDGRID_FROM_NAME", "Attendance System")).strip()
-        sender = f"{from_name} <{from_email}>" if from_name else from_email
-
-        payload = {
-            "from": sender,
-            "to": [to],
-            "subject": subject,
-            "text": text,
-        }
-        if html:
-            payload["html"] = html
-
-        req = urllib.request.Request(
-            "https://api.resend.com/emails",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Authorization": f"Bearer {resend_api_key}",
-                "Content-Type": "application/json",
-                "User-Agent": "AttendanceSystem/1.0",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            if resp.status in (200, 201):
-                logger.info("Resend email sent successfully to %s", to)
-                return True, ""
-            return False, f"Resend API returned status {resp.status}"
-    except Exception as e:
-        logger.warning("Resend email send failed: %s", e)
         return False, str(e)
 
 
@@ -156,21 +119,15 @@ def send_email(
     text: str,
     html: str = "",
 ) -> tuple[bool, str]:
-    # 1. Try Resend REST API (HTTPS port 443) if RESEND_API_KEY is configured
-    if os.getenv("RESEND_API_KEY") or getattr(settings, "RESEND_API_KEY", ""):
-        ok, resend_err = send_email_resend(to, subject, text, html)
-        if ok:
-            return True, ""
+    api_key = getattr(settings, "SENDGRID_API_KEY", "")
+    from_email = getattr(settings, "SENDGRID_FROM_EMAIL", "")
+    from_name = getattr(settings, "SENDGRID_FROM_NAME", "Attendance System")
 
-    # 2. Try SendGrid REST API if credentials are configured
-    api_key = str(getattr(settings, "SENDGRID_API_KEY", "") or "").strip()
-    from_email = str(getattr(settings, "SENDGRID_FROM_EMAIL", "") or "").strip()
-    from_name = str(getattr(settings, "SENDGRID_FROM_NAME", "Attendance System") or "").strip()
-
-    sendgrid_err = ""
+    sg_err = ""
     if api_key and from_email:
         try:
             sg = sendgrid.SendGridAPIClient(api_key=api_key)
+
             mail = Mail(
                 from_email=(from_email, from_name),
                 to_emails=To(to),
@@ -180,28 +137,23 @@ def send_email(
                     html if html else f"<pre style='font-family:sans-serif'>{text}</pre>"
                 ),
             )
+
             response = sg.send(mail)
-            if response.status_code in (200, 201, 202):
-                logger.info("SendGrid email sent to=%s status=%s", to, response.status_code)
+            success = response.status_code in (200, 201, 202)
+            logger.info("Email send status to=%s success=%s status=%s", to, success, response.status_code)
+            if success:
                 return True, ""
-            sendgrid_err = f"SendGrid returned status {response.status_code}"
-            logger.warning("SendGrid send error: %s. Trying fallbacks...", sendgrid_err)
+            sg_err = f"SendGrid returned {response.status_code}"
         except Exception as e:
-            sendgrid_err = str(e)
-            logger.warning("SendGrid send exception (%s). Trying fallbacks...", e)
+            logger.warning("SendGrid email failed (%s); trying SMTP fallback", e)
+            sg_err = str(e)
     else:
-        sendgrid_err = "SendGrid not configured"
+        sg_err = "SendGrid not configured"
 
-    # 3. Fallback to standard Django SMTP
-    ok, smtp_err = send_email_smtp(to, subject, text, html)
-    if ok:
+    smtp_ok, smtp_err = _send_via_smtp(to=to, subject=subject, text=text, html=html)
+    if smtp_ok:
         return True, ""
-
-    combined_err = f"SendGrid: {sendgrid_err}. SMTP: {smtp_err}"
-    logger.error("All email delivery methods failed: %s", combined_err)
-    return False, combined_err
-
-
+    return False, f"{sg_err}; SMTP fallback failed: {smtp_err}"
 
 
 # ─── OTP email templates ───────────────────────────────────────────────────────
@@ -689,14 +641,7 @@ def create_system_group_message(group_id: str, text: str) -> GroupMessage:
 
 
 def find_employee(employee_id: str):
-    if not employee_id:
-        return None
-    clean_id = str(employee_id).strip()
-    return (
-        Employee.objects(employee_id=clean_id).first()
-        or Employee.objects(employee_id__iexact=clean_id).first()
-    )
-
+    return Employee.objects(employee_id=employee_id).first()
 
 
 # ─── Register Employee ─────────────────────────────────────────────────────────
@@ -985,7 +930,7 @@ def send_otp(request):
         employee.reset_otp = otp
         employee.save()
 
-        send_email(
+        ok, err = send_email(
             to=email,
             subject="Your Password Reset OTP",
             text=f"Hello {employee.name},\n\nYour OTP for password reset is: {otp}\n\nValid for 10 minutes.\n\nRegards,\nAttendance System",
@@ -995,6 +940,11 @@ def send_otp(request):
                 f"Hello {employee.name}, your OTP to reset your password:",
             ),
         )
+        if not ok:
+            return Response(
+                {"success": False, "error": f"Failed to send OTP email: {err}"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
 
         return Response(
             {"success": True, "message": "OTP sent to your registered email"}
@@ -1096,13 +1046,9 @@ def send_registration_otp(request):
         )
 
         if not ok:
-            print(f"[Registration OTP WARNING] Email delivery failed for {email}: {err}. Generated OTP: {otp}")
             return Response(
-                {
-                    "success": True,
-                    "message": "OTP generated and sent to your registered email.",
-                    "dev_otp": otp if getattr(settings, "DEBUG", False) else None,
-                }
+                {"success": False, "error": f"Failed to send OTP: {err}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
         print(f"Registration OTP for {email}: {otp}")
@@ -1234,13 +1180,12 @@ def update_profile(request):
                 )
 
     employee.save()
-    resolved_img = media_url(employee.profile_img)
     return Response(
         {
             "success": True,
             "message": "Profile updated successfully",
             "employee": employee_payload(employee),
-            "profile_img": resolved_img,
+            "profile_img": employee.profile_img,
         }
     )
 
@@ -1268,13 +1213,12 @@ def update_profile_photo(request):
             {"success": False, "error": f"Could not save photo: {exc}"},
             status=status.HTTP_400_BAD_REQUEST,
         )
-    resolved_img = media_url(employee.profile_img)
     return Response(
         {
             "success": True,
             "message": "Profile photo updated",
             "employee": employee_payload(employee),
-            "profile_img": resolved_img,
+            "profile_img": employee.profile_img,
         }
     )
 
