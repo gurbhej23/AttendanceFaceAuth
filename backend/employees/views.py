@@ -1,19 +1,12 @@
 import base64
 import binascii
-import json
 import logging
 import os
 import random
-import smtplib
 import string
 import traceback
-import urllib.error
-import urllib.request
 import uuid
 from datetime import datetime
-from email.mime.multipart import MIMEMultipart
-from email.mime.text import MIMEText
-from email.utils import formataddr
 
 import pytz
 import sendgrid
@@ -72,146 +65,48 @@ def employee_attendance_marked_today(employee_id: str) -> bool:
 # ─── SendGrid email helper ─────────────────────────────────────────────────────
 
 
-def _send_via_resend(
-    to: str,
-    subject: str,
-    text: str,
-    html: str = "",
-) -> tuple[bool, str]:
-    api_key = getattr(settings, "RESEND_API_KEY", "")
-    from_email = getattr(settings, "RESEND_FROM_EMAIL", "") or "onboarding@resend.dev"
-    from_name = getattr(settings, "RESEND_FROM_NAME", "Attendance System")
-
-    if not api_key:
-        return False, "RESEND_API_KEY not configured"
-
-    payload = json.dumps(
-        {
-            "from": f"{from_name} <{from_email}>",
-            "to": [to],
-            "subject": subject,
-            "text": text,
-            "html": html if html else f"<pre style='font-family:sans-serif'>{text}</pre>",
-        }
-    ).encode("utf-8")
-
-    req = urllib.request.Request(
-        "https://api.resend.com/emails",
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "AttendanceSystem/1.0",
-        },
-        method="POST",
-    )
-
-    try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            ok = 200 <= resp.status < 300
-            logger.info("Resend email status to=%s success=%s status=%s", to, ok, resp.status)
-            return ok, "" if ok else f"Resend returned {resp.status}"
-    except urllib.error.HTTPError as e:
-        body = e.read().decode("utf-8", errors="replace")
-        logger.warning("Resend email failed (%s %s); trying fallback", e.code, body)
-        return False, f"Resend HTTP {e.code}: {body}"
-    except Exception as e:
-        logger.warning("Resend email failed (%s); trying fallback", e)
-        return False, str(e)
-
-
-def _send_via_smtp(
-    to: str,
-    subject: str,
-    text: str,
-    html: str = "",
-) -> tuple[bool, str]:
-    host = getattr(settings, "EMAIL_HOST", "")
-    port = int(getattr(settings, "EMAIL_PORT", 587) or 587)
-    user = getattr(settings, "EMAIL_HOST_USER", "")
-    password = getattr(settings, "EMAIL_HOST_PASSWORD", "")
-    use_tls = getattr(settings, "EMAIL_USE_TLS", True)
-    from_email = getattr(settings, "SENDGRID_FROM_EMAIL", "") or user
-    from_name = getattr(settings, "SENDGRID_FROM_NAME", "Attendance System")
-
-    if not host or not user or not password:
-        return False, "SMTP credentials not configured in settings/env"
-
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = subject
-        msg["From"] = formataddr((from_name, from_email))
-        msg["To"] = to
-        msg.attach(MIMEText(text, "plain", "utf-8"))
-        msg.attach(
-            MIMEText(
-                html if html else f"<pre style='font-family:sans-serif'>{text}</pre>",
-                "html",
-                "utf-8",
-            )
-        )
-
-        with smtplib.SMTP(host, port, timeout=15) as server:
-            if use_tls:
-                server.starttls()
-            server.login(user, password)
-            server.sendmail(from_email, [to], msg.as_string())
-
-        logger.info("SMTP email sent to=%s", to)
-        return True, ""
-    except Exception as e:
-        logger.exception("SMTP email send failed: %s", e)
-        return False, str(e)
-
-
 def send_email(
     to: str,
     subject: str,
     text: str,
     html: str = "",
 ) -> tuple[bool, str]:
-    errors: list[str] = []
-
-    if getattr(settings, "RESEND_API_KEY", ""):
-        resend_ok, resend_err = _send_via_resend(to=to, subject=subject, text=text, html=html)
-        if resend_ok:
-            return True, ""
-        errors.append(f"Resend: {resend_err}")
-
     api_key = getattr(settings, "SENDGRID_API_KEY", "")
     from_email = getattr(settings, "SENDGRID_FROM_EMAIL", "")
     from_name = getattr(settings, "SENDGRID_FROM_NAME", "Attendance System")
 
-    if api_key and from_email:
-        try:
-            sg = sendgrid.SendGridAPIClient(api_key=api_key)
+    if not api_key:
+        msg = "SENDGRID_API_KEY not set in settings/env"
+        logger.warning("Email send skipped: %s", msg)
+        return False, msg
 
-            mail = Mail(
-                from_email=(from_email, from_name),
-                to_emails=To(to),
-                subject=subject,
-                plain_text_content=text,
-                html_content=(
-                    html if html else f"<pre style='font-family:sans-serif'>{text}</pre>"
-                ),
-            )
+    if not from_email:
+        msg = "SENDGRID_FROM_EMAIL not set in settings/env"
+        logger.warning("Email send skipped: %s", msg)
+        return False, msg
 
-            response = sg.send(mail)
-            success = response.status_code in (200, 201, 202)
-            logger.info("Email send status to=%s success=%s status=%s", to, success, response.status_code)
-            if success:
-                return True, ""
-            errors.append(f"SendGrid returned {response.status_code}")
-        except Exception as e:
-            logger.warning("SendGrid email failed (%s); trying SMTP fallback", e)
-            errors.append(f"SendGrid: {e}")
+    try:
+        sg = sendgrid.SendGridAPIClient(api_key=api_key)
 
-    smtp_ok, smtp_err = _send_via_smtp(to=to, subject=subject, text=text, html=html)
-    if smtp_ok:
-        return True, ""
-    errors.append(f"SMTP: {smtp_err}")
+        mail = Mail(
+            from_email=(from_email, from_name),
+            to_emails=To(to),
+            subject=subject,
+            plain_text_content=text,
+            html_content=(
+                html if html else f"<pre style='font-family:sans-serif'>{text}</pre>"
+            ),
+        )
 
-    return False, "; ".join(errors)
+        response = sg.send(mail)
+        success = response.status_code in (200, 201, 202)
+
+        logger.info("Email send status to=%s success=%s status=%s", to, success, response.status_code)
+        return success, "" if success else f"SendGrid returned {response.status_code}"
+
+    except Exception as e:
+        logger.exception("Email send failed: %s", e)
+        return False, str(e)
 
 
 # ─── OTP email templates ───────────────────────────────────────────────────────

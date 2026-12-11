@@ -187,22 +187,12 @@ REST_FRAMEWORK = {
     ],
 }
  
-RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
-RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "onboarding@resend.dev")
-RESEND_FROM_NAME = os.getenv("RESEND_FROM_NAME", "Attendance System")
-
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY", "") 
 SENDGRID_FROM_EMAIL = os.getenv("SENDGRID_FROM_EMAIL", "")
 SENDGRID_FROM_NAME = os.getenv("SENDGRID_FROM_NAME", "Attendance System")
 
-EMAIL_HOST = os.getenv("EMAIL_HOST", "")
-EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587") or 587)
-EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
-EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() == "true"
-
 # Keep DEFAULT_FROM_EMAIL for any Django internals that need it
-DEFAULT_FROM_EMAIL = SENDGRID_FROM_EMAIL or EMAIL_HOST_USER
+DEFAULT_FROM_EMAIL = SENDGRID_FROM_EMAIL
 
 USE_I18N = True
 USE_TZ = True
