@@ -1,117 +1,49 @@
-import { lazy, Suspense, type ReactNode } from "react";
-import { Routes, Route, useLocation } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
+import { Routes, Route } from "react-router-dom";
 
-import MessagingDrawer from "./components/chat/MessagingDrawer";
-import AnimatedPage from "./components/motion/AnimatedPage";
-import ThemeToggle from "./components/common/ThemeToggle";
-import Login from "./pages/auth/Login";
-import Register from "./pages/auth/RegisterEmployee";
-import FaceVerification from "./pages/auth/FaceVerification";
+import MessagingDrawer from "./components/MessagingDrawer";
+import Login from "./pages/Login";
+import Register from "./pages/RegisterEmployee";
+import FaceVerification from "./pages/FaceVerification";
 import VerificationChoice from "./pages/VerificationChoice";
-import EmailOtpVerification from "./pages/auth/EmailOtpVerification";
-import PinVerification from "./pages/auth/PinVerification";
-import Dashboard from "./pages/employee/Dashboard";
-import CheckOut from "./pages/employee/CheckOut";
-import AdminAttendanceSheet from "./pages/admin/AdminAttendanceSheet";
-import AdminLogin from "./pages/admin/AdminLogin";
-import ForgotPassword from "./pages/auth/ForgotPassword";
-import Profile from "./pages/employee/Profile";
-
-const AdminEmployees = lazy(() => import("./pages/admin/AdminEmployees"));
-const AdminCreateEmployee = lazy(() => import("./pages/admin/AdminCreateEmployee"));
-const AdminAnalytics = lazy(() => import("./pages/admin/AdminAnalytics"));
-const AdminProfile = lazy(() => import("./pages/admin/AdminProfile"));
-const AdminHR = lazy(() => import("./pages/admin/AdminHR"));
-const AdminSecurityDashboard = lazy(() => import("./pages/admin/AdminSecurityDashboard"));
-const TeamDirectory = lazy(() => import("./pages/TeamDirectory"));
-
-const SIDEBAR_ROUTES = [
-  "/dashboard",
-  "/attendance-sheet",
-  "/profile",
-  "/team",
-  "/admin-employees",
-  "/admin-create-employee",
-  "/admin-analytics",
-  "/admin-profile",
-  "/admin-hr",
-  "/admin-security",
-];
-
-function withPageTransition(element: ReactNode) {
-  return <AnimatedPage>{element}</AnimatedPage>;
-}
-
-function AppThemeToggle() {
-  const { pathname } = useLocation();
-  const hasSidebar = SIDEBAR_ROUTES.includes(pathname);
-
-  if (hasSidebar) {
-    return null;
-  }
-
-  return <ThemeToggle variant="fab" />;
-}
+import EmailOtpVerification from "./pages/EmailOtpVerification";
+import Dashboard from "./pages/Dashboard";
+import CheckOut from "./pages/CheckOut";
+import AdminAttendanceSheet from "./pages/AdminAttendanceSheet";
+import AdminLogin from "./pages/AdminLogin";
+import ForgotPassword from "./pages/ForgotPassword";
+import Profile from "./pages/Profile";
+import AdminEmployees from "./pages/AdminEmployees";
+import AdminCreateEmployee from "./pages/AdminCreateEmployee";
+import AdminAnalytics from "./pages/AdminAnalytics";
+import AdminProfile from "./pages/AdminProfile";
 
 function App() {
-  const location = useLocation();
-
-  const renderLazyRoute = (element: ReactNode) => (
-    <Suspense fallback={<div className="p-4 text-center">Loading…</div>}>{element}</Suspense>
-  );
-
   return (
     <>
-      <AppThemeToggle />
-      <AnimatePresence mode="wait">
-        <Routes location={location} key={location.pathname}>
-          <Route path="/" element={<Login />} />
+    <Routes>
+      <Route path="/" element={<Login />} />
 
-          <Route path="/register" element={<Register />} />
+      <Route path="/register" element={<Register />} />
 
-          <Route path="/verify-choice" element={<VerificationChoice />} />
-          <Route path="/verify-face" element={<FaceVerification />} />
-          <Route path="/verify-otp" element={<EmailOtpVerification />} />
-          <Route path="/verify-pin" element={<PinVerification />} />
+      <Route path="/verify-choice" element={<VerificationChoice />} />
+      <Route path="/verify-face" element={<FaceVerification />} />
+      <Route path="/verify-otp" element={<EmailOtpVerification />} />
 
-          <Route path="/dashboard" element={withPageTransition(<Dashboard />)} />
+      <Route path="/dashboard" element={<Dashboard />} />
 
-          <Route path="/check-out" element={withPageTransition(<CheckOut />)} />
+      <Route path="/check-out" element={<CheckOut />} />
 
-          <Route
-            path="/attendance-sheet"
-            element={withPageTransition(<AdminAttendanceSheet />)}
-          />
+      <Route path="/attendance-sheet" element={<AdminAttendanceSheet />} />
 
-          <Route path="/admin-login" element={<AdminLogin />} />
-          <Route path="/forgot-password" element={<ForgotPassword />} />
-          <Route path="/profile" element={withPageTransition(<Profile />)} />
-          <Route
-            path="/admin-employees"
-            element={withPageTransition(renderLazyRoute(<AdminEmployees />))}
-          />
-          <Route
-            path="/admin-create-employee"
-            element={withPageTransition(renderLazyRoute(<AdminCreateEmployee />))}
-          />
-          <Route
-            path="/admin-analytics"
-            element={withPageTransition(renderLazyRoute(<AdminAnalytics />))}
-          />
-          <Route
-            path="/admin-profile"
-            element={withPageTransition(renderLazyRoute(<AdminProfile />))}
-          />
-          <Route path="/admin-hr" element={withPageTransition(renderLazyRoute(<AdminHR />))} />
-          <Route
-            path="/admin-security"
-            element={withPageTransition(renderLazyRoute(<AdminSecurityDashboard />))}
-          />
-          <Route path="/team" element={withPageTransition(renderLazyRoute(<TeamDirectory />))} />
-        </Routes>
-      </AnimatePresence>
-      <MessagingDrawer />
+      <Route path="/admin-login" element={<AdminLogin />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/profile" element={<Profile />} />
+      <Route path="/admin-employees" element={<AdminEmployees />} />
+      <Route path="/admin-create-employee" element={<AdminCreateEmployee/>}/>
+      <Route path="/admin-analytics" element={<AdminAnalytics />} />
+      <Route path="/admin-profile" element={<AdminProfile />} />
+    </Routes>
+    <MessagingDrawer />
     </>
   );
 }
