@@ -2,6 +2,31 @@ import axios, { type InternalAxiosRequestConfig } from "axios";
 
 const baseURL = import.meta.env.VITE_API_URL || "/api";
 
+export const getBackendOrigin = (): string => {
+  const envUrl = (import.meta.env.VITE_API_URL || "").trim();
+  if (!envUrl || envUrl.startsWith("/")) return "";
+  return envUrl.replace(/\/api\/?$/, "").replace(/\/$/, "");
+};
+
+export const getMediaUrl = (path?: string | null): string => {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://")) {
+    if (
+      typeof window !== "undefined" &&
+      !["localhost", "127.0.0.1"].includes(window.location.hostname) &&
+      path.startsWith("http://localhost:8000")
+    ) {
+      const rel = path.slice("http://localhost:8000".length);
+      const origin = getBackendOrigin();
+      return origin ? `${origin}${rel}` : rel;
+    }
+    return path;
+  }
+  const normalized = path.startsWith("/") ? path : `/${path}`;
+  const origin = getBackendOrigin();
+  return origin ? `${origin}${normalized}` : normalized;
+};
+
 /** Face endpoints load TensorFlow on the server and can take 30–90s on first request. */
 export const FACE_REQUEST_TIMEOUT_MS = 120_000;
 

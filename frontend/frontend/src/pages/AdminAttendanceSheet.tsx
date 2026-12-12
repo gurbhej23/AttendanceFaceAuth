@@ -1,7 +1,7 @@
 // src/pages/AdminAttendanceSheet.tsx
 import { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import API from "../services/api";
+import API, { getMediaUrl } from "../services/api";
 import Button from "../components/Button";
 import AdminSidebar from "../components/AdminSidebar";
 import StylishDatePicker from "../components/StylishDatePicker";
@@ -135,12 +135,6 @@ const leaveTypeIcon = (t: string) => {
     default:
       return "😊";
   }
-};
-
-const getMediaUrl = (path?: string | null) => {
-  if (!path) return "";
-  if (path.startsWith("http")) return path;
-  return `http://localhost:8000${path.startsWith("/") ? path : `/${path}`}`;
 };
 
 export default function AdminAttendanceSheet() {

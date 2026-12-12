@@ -9,7 +9,7 @@ import {
   Search,
   Users,
 } from "lucide-react";
-import API from "../services/api";
+import API, { getMediaUrl } from "../services/api";
 
 interface TeamMember {
   employee_id: string;
@@ -22,12 +22,6 @@ interface TeamMember {
   profile_img?: string;
   is_online?: boolean;
 }
-
-const getMediaUrl = (path?: string | null) => {
-  if (!path) return "";
-  if (path.startsWith("http")) return path;
-  return `http://localhost:8000${path.startsWith("/") ? path : `/${path}`}`;
-};
 
 export default function Teams() {
   const navigate = useNavigate();

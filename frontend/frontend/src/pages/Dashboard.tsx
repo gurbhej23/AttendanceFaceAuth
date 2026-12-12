@@ -1,7 +1,7 @@
 // src/pages/Dashboard.tsx
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import API from "../services/api";
+import API, { getMediaUrl } from "../services/api";
 import Button from "../components/Button";
 import Clock3D from "../components/Clock3D";
 import Input from "../components/Input";
@@ -66,12 +66,6 @@ const getLocalDate = () => {
 const getApiError = (err: unknown, fallback: string): string => {
   const e = err as { response?: { data?: { error?: string } } };
   return e?.response?.data?.error || fallback;
-};
-
-const getMediaUrl = (path?: string | null) => {
-  if (!path) return "";
-  if (path.startsWith("http")) return path;
-  return `http://localhost:8000${path.startsWith("/") ? path : `/${path}`}`;
 };
 
 const getStatusBadgeClass = (s: string) => {

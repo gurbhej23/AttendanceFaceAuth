@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import Webcam from "react-webcam";
-import API, { FACE_REQUEST_TIMEOUT_MS } from "../services/api";
+import API, { FACE_REQUEST_TIMEOUT_MS, getMediaUrl } from "../services/api";
 import Button from "../components/Button";
 import Input from "../components/Input";
 import StylishSelect, {
@@ -45,12 +45,6 @@ interface EmployeeProfile {
   profile_img: string;
   cv_file: string;
 }
-
-const getMediaUrl = (path?: string | null) => {
-  if (!path) return "";
-  if (path.startsWith("http")) return path;
-  return `http://localhost:8000${path.startsWith("/") ? path : `/${path}`}`;
-};
 
 const getError = (err: unknown, fallback: string) => {
   const e = err as { response?: { data?: { error?: string } } };

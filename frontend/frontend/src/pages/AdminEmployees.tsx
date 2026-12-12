@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import API from "../services/api";
+import API, { getMediaUrl } from "../services/api";
 import Input from "../components/Input";
 import StylishSelect, {
   DEPARTMENT_ROLES,
@@ -36,12 +36,6 @@ interface Employee {
   profile_img: string;
   cv_file: string;
 }
-
-const getMediaUrl = (path?: string | null) => {
-  if (!path) return "";
-  if (path.startsWith("http")) return path;
-  return `http://localhost:8000${path.startsWith("/") ? path : `/${path}`}`;
-};
 
 const getError = (err: unknown, fallback: string) => {
   const e = err as { response?: { data?: { error?: string } } };

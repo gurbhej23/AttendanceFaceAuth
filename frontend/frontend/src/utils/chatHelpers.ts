@@ -1,4 +1,6 @@
-import API from "../services/api";
+import { getBackendOrigin, getMediaUrl } from "../services/api";
+
+export { getMediaUrl };
 
 export interface Contact {
   employee_id: string;
@@ -35,20 +37,8 @@ export interface ChatGroup {
 }
 
 export const getApiRoot = () => {
-  const base =
-    import.meta.env.VITE_API_URL ||
-    API.defaults.baseURL ||
-    "http://localhost:8000/api";
-  if (!base.startsWith("http")) return window.location.origin;
-  const url = new URL(base);
-  url.pathname = url.pathname.replace(/\/api\/?$/, "");
-  return url.toString().replace(/\/$/, "");
-};
-
-export const getMediaUrl = (path?: string | null) => {
-  if (!path) return "";
-  if (path.startsWith("http")) return path;
-  return `http://localhost:8000${path.startsWith("/") ? path : `/${path}`}`;
+  const origin = getBackendOrigin();
+  return origin || window.location.origin;
 };
 
 export const getWsUrl = (employeeId: string) => {
