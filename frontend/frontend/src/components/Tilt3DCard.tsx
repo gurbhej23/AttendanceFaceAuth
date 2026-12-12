@@ -79,7 +79,7 @@ export default function Tilt3DCard({
             opacity: hovered ? 1 : 0,
             background: useTransform(
               [glareX, glareY],
-              ([x, y]) =>
+              ([x, y]: string[]) =>
                 `radial-gradient(420px circle at ${x} ${y}, ${glowColor}, transparent 65%)`,
             ),
           }}
