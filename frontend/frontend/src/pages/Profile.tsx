@@ -14,7 +14,8 @@ import StylishSelect, {
   DEPARTMENT_ROLES,
   DEPARTMENTS,
 } from "../components/StylishSelect";
-import ReactCrop, {
+import ProfileCropModal from "../components/ProfileCropModal";
+import {
   centerCrop,
   makeAspectCrop,
   type Crop,
@@ -717,43 +718,16 @@ export default function Profile() {
       )}
 
       {selectedImage && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-5">
-          <div className="bg-slate-900 p-5 rounded-3xl w-full max-w-lg">
-            <div className="relative max-h-[65vh] w-full overflow-auto rounded-2xl bg-slate-950">
-              <ReactCrop
-                crop={crop}
-                aspect={1}
-                circularCrop
-                keepSelection
-                onChange={(_, percentCrop) => setCrop(percentCrop)}
-                onComplete={(pixelCrop) => setCompletedCrop(pixelCrop)}
-                className="max-h-[65vh]"
-              >
-                <img
-                  ref={cropImageRef}
-                  src={selectedImage}
-                  alt="Crop profile"
-                  onLoad={onCropImageLoad}
-                  className="max-h-[65vh] w-full object-contain"
-                />
-              </ReactCrop>
-            </div>
-
-            <div className="flex gap-3 mt-5">
-              <Button
-                text="Cancel"
-                onClick={() => setSelectedImage(null)}
-                className="flex-1 bg-slate-700 text-white"
-              />
-
-              <Button
-                text="Crop & Save"
-                onClick={getCroppedImg}
-                className="flex-1 bg-blue-600 text-white"
-              />
-            </div>
-          </div>
-        </div>
+        <ProfileCropModal
+          imageSrc={selectedImage}
+          crop={crop}
+          onCropChange={setCrop}
+          onCropComplete={setCompletedCrop}
+          imageRef={cropImageRef}
+          onImageLoad={onCropImageLoad}
+          onCancel={() => setSelectedImage(null)}
+          onSave={getCroppedImg}
+        />
       )}
     </div>
   );

@@ -1,27 +1,20 @@
-<<<<<<< HEAD
-# Ignore local environment files
-backend/.env
-*.env
+# Dependencies
+node_modules
+.pnp
+.pnp.js
 
-# Python cache and deepface model weights
-__pycache__/
-*.py[cod]
-backend/.deepface/
-.deepface/
-*.h5
-*.prototxt
-*.caffemodel
+# Build output
+dist
+dist-ssr
+*.local
 
-# Media and uploaded files
-backend/media/
-backend/media/*
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
 
-# Frontend caches and dependencies
-frontend/frontend/node_modules/
-frontend/frontend/dist/
-frontend/frontend/.vite-cache/
-frontend/frontend/node_modules/.vite/
-=======
 # Logs
 logs
 *.log
@@ -29,24 +22,18 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
+# Editor & OS files
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-.env
-venv/
-__pycache__/
->>>>>>> a2848a8 (new code added)
+
+# Vercel
+.vercel
