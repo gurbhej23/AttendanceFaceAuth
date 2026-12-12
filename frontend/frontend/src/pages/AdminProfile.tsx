@@ -10,6 +10,10 @@ import Webcam from "react-webcam";
 import API, { FACE_REQUEST_TIMEOUT_MS } from "../services/api";
 import Button from "../components/Button";
 import Input from "../components/Input";
+import StylishSelect, {
+  DEPARTMENT_ROLES,
+  DEPARTMENTS,
+} from "../components/StylishSelect";
 import ReactCrop, {
   centerCrop,
   makeAspectCrop,
@@ -17,19 +21,19 @@ import ReactCrop, {
   type PixelCrop,
 } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
-import { X } from "lucide-react";
-
-const DEPARTMENTS = ["IT", "HR", "Finance", "Operations", "Sales", "Marketing"];
-const JOB_ROLES = [
-  "Software Engineer",
-  "Frontend Developer",
-  "Backend Developer",
-  "QA Engineer",
-  "HR Executive",
-  "Accountant",
-  "Operations Executive",
-  "Sales Executive",
-];
+import {
+  ArrowLeft,
+  BriefcaseBusiness,
+  Camera,
+  FileText,
+  LockKeyhole,
+  Mail,
+  Phone,
+  ScanFace,
+  Upload,
+  UserRound,
+  X,
+} from "lucide-react";
 
 interface EmployeeProfile {
   employee_id: string;
@@ -289,148 +293,158 @@ export default function AdminProfile() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center text-slate-300">
+      <div className="min-h-screen bg-transparent flex items-center justify-center text-slate-300">
         Loading profile...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 px-4 py-6 text-white">
+    <div className="min-h-screen bg-transparent px-4 py-6 text-white">
       {toast && (
         <div
-          className={`fixed top-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl border px-5 py-3 text-sm font-semibold shadow-xl ${
-            toast.ok
-              ? "border-green-500/30 bg-green-500/15 text-green-300"
-              : "border-red-500/30 bg-red-500/15 text-red-300"
-          }`}
+          className={`fixed top-5 left-1/2 z-50 -translate-x-1/2 rounded-2xl border px-5 py-3 text-sm font-semibold shadow-xl ${toast.ok
+            ? "border-green-500/30 bg-green-500/15 text-green-300"
+            : "border-red-500/30 bg-red-500/15 text-red-300"
+            }`}
         >
           {toast.msg}
         </div>
       )}
 
-      <div className="mx-auto max-w-6xl"> 
-
-        <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
-          <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
-            <div
-              onClick={() => setShowImageModal(true)}
-              className="mx-auto mb-5 h-28 w-28 overflow-hidden rounded-full border border-slate-700 bg-slate-800 cursor-pointer"
+      <div className="mx-auto max-w-6xl pb-10">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <button
+              type="button"
+              onClick={() => navigate("/attendance-sheet")}
+              className="flex h-11 items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-slate-200 backdrop-blur-xl transition hover:border-indigo-400/40 hover:bg-white/10 hover:text-white cursor-pointer"
             >
-              {profile?.profile_img ? (
-                <img
-                  src={getMediaUrl(profile.profile_img)}
-                  alt={profile.name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-blue-600 text-4xl font-bold">
-                  {profile?.name?.charAt(0) || "E"}
-                </div>
-              )}
+              <ArrowLeft size={18} />
+            </button>
+            <div>
+              <span className="inline-block rounded-full border border-indigo-400/30 bg-indigo-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-indigo-300">
+                Admin Profile
+              </span>
+              <h1 className="text-xl sm:text-2xl font-bold text-white mt-0.5">
+                Administrator Account Settings
+              </h1>
             </div>
-            <label className="mx-auto mb-5 block w-fit cursor-pointer rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-500/20">
-              Change profile photo
-              <Input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) uploadProfilePhoto(file);
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <h2 className="text-center text-2xl font-bold">{profile?.name}</h2>
-            <p className="text-center text-sm text-slate-400">
-              {profile?.employee_id}
-            </p>
-            <div className="mt-6 space-y-3 text-sm">
-              <div className="rounded-2xl bg-slate-950 p-3">
-                <p className="text-slate-500">Email</p>
-                <p className="font-medium">{profile?.email}</p>
-              </div>
-              <div className="rounded-2xl bg-slate-950 p-3">
-                <p className="text-slate-500">Department / Job Role</p>
-                <p className="font-medium">
-                  {department || "IT"} / {designation || "Software Engineer"}
-                </p>
-              </div>
-              {profile?.cv_file && (
-                <a
-                  href={getMediaUrl(profile.cv_file)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block rounded-2xl border border-blue-500/30 bg-blue-500/10 p-3 text-center font-semibold text-blue-300"
+          </div>
+        </div>
+
+        <div className="grid gap-5 lg:grid-cols-[360px_1fr] items-start">
+          <section className="relative overflow-hidden rounded-4xl border border-white/15 bg-linear-to-br from-white/8 via-white/5 to-slate-900/60 p-6 shadow-2xl backdrop-blur-2xl">
+            <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-indigo-500/15 blur-2xl" />
+
+            <div className="relative flex flex-col items-center text-center">
+              <div className="relative mb-4">
+                <div
+                  onClick={() => profile?.profile_img && setShowImageModal(true)}
+                  className="h-28 w-28 overflow-hidden rounded-full border-2 border-indigo-400/40 bg-slate-800 shadow-xl shadow-indigo-500/15 cursor-pointer"
                 >
-                  View CV
-                </a>
-              )}
-              {!profile?.cv_file && (
-                <div className="rounded-2xl border border-slate-700 bg-slate-950 p-3 text-center text-slate-400">
-                  No CV uploaded
+                  {profile?.profile_img ? (
+                    <img
+                      src={getMediaUrl(profile.profile_img)}
+                      alt={profile.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-indigo-600 to-cyan-500 text-4xl font-bold">
+                      {profile?.name?.charAt(0) || "A"}
+                    </div>
+                  )}
                 </div>
-              )}
+                <span className="absolute bottom-1 right-1 h-4 w-4 rounded-full border-2 border-slate-900 bg-emerald-400" />
+              </div>
+
+              <label className="mb-4 inline-flex items-center gap-2 cursor-pointer rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-4 py-2 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/20">
+                <Camera size={14} />
+                <span>Change Photo</span>
+                <Input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (file) uploadProfilePhoto(file);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+
+              <h2 className="text-2xl font-bold text-white">{profile?.name}</h2>
+              <span className="mt-1.5 inline-block rounded-lg border border-white/10 bg-slate-950/70 px-3 py-1 font-mono text-xs text-indigo-300">
+                {profile?.employee_id}
+              </span>
             </div>
-          </section>
 
-          <div className="grid gap-5">
-            <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
-              <h2 className="mb-4 text-xl font-bold">Profile details</h2>
-              <div className="grid gap-4 md:grid-cols-2">
-                <label className="text-sm text-slate-400">
-                  Full name
-                  <Input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-blue-500"
-                  />
-                </label>
+            <div className="mt-6 space-y-3 text-sm">
+              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/60 p-3.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300">
+                  <Mail size={16} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Email
+                  </p>
+                  <p className="truncate font-medium text-slate-200">{profile?.email}</p>
+                </div>
+              </div>
 
-                <label className="text-sm text-slate-400">
-                  Phone
-                  <Input
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-blue-500"
-                  />
-                </label>
+              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/60 p-3.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
+                  <Phone size={16} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Phone
+                  </p>
+                  <p className="truncate font-medium text-slate-200">
+                    {profile?.phone || "Not set"}
+                  </p>
+                </div>
+              </div>
 
-                <label className="text-sm text-slate-400">
-                  Department
-                  <select
-                    value={department}
-                    onChange={(e) => setDepartment(e.target.value)}
-                    className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-blue-500"
+              <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/60 p-3.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
+                  <BriefcaseBusiness size={16} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Department &amp; Role
+                  </p>
+                  <p className="truncate font-medium text-slate-200">
+                    {department || "HR"} · {designation || "HR Manager"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 pt-5 border-t border-white/10 space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Curriculum Vitae (PDF)
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {profile?.cv_file ? (
+                  <a
+                    href={getMediaUrl(profile.cv_file)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-blue-400/30 bg-blue-500/15 px-3 py-3 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/25"
                   >
-                    {DEPARTMENTS.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                
-                <label className="text-sm text-slate-400">
-                  Job Role
-                  <select
-                    value={designation}
-                    onChange={(e) => setDesignation(e.target.value)}
-                    className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-blue-500"
-                  >
-                    {JOB_ROLES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    <FileText size={15} />
+                    <span>View CV</span>
+                  </a>
+                ) : (
+                  <div className="flex items-center justify-center rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-3 text-xs text-slate-500">
+                    No CV yet
+                  </div>
+                )}
 
-                <label className="block cursor-pointer rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-3 text-center font-semibold text-cyan-300 hover:bg-cyan-500/20">
-                  {cvFileName
-                    ? `Selected: ${cvFileName}`
-                    : "Upload / Replace CV"}
+                <label className="flex items-center justify-center gap-2 cursor-pointer rounded-2xl border border-cyan-400/30 bg-cyan-500/15 px-3 py-3 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/25">
+                  <Upload size={15} />
+                  <span>Update CV</span>
                   <Input
                     type="file"
                     accept=".pdf,application/pdf"
@@ -443,75 +457,161 @@ export default function AdminProfile() {
                   />
                 </label>
               </div>
-              <Button
-                text={saving ? "Saving..." : "Save profile"}
-                onClick={saveProfile}
-                disabled={saving}
-                className="mt-5 rounded-2xl bg-blue-600 px-5 py-3 font-bold text-white hover:bg-blue-700 disabled:opacity-50 cursor-pointer"
-              />
+              {cvFileName && (
+                <p className="text-xs text-cyan-300 text-center truncate">
+                  Selected: {cvFileName} (Click Save Profile)
+                </p>
+              )}
+            </div>
+          </section>
+
+          <div className="grid gap-5">
+            <section className="relative z-20 rounded-4xl border border-white/15 bg-linear-to-br from-white/8 via-white/5 to-slate-900/60 p-6 shadow-2xl backdrop-blur-2xl">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/30">
+                    <UserRound size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg sm:text-xl font-bold text-white">Profile Details</h2>
+                    <p className="text-xs text-slate-400">
+                      Update administrator name, contact, and department
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  text={saving ? "Saving..." : "Save Profile"}
+                  onClick={saveProfile}
+                  disabled={saving}
+                  className="rounded-2xl bg-linear-to-r from-blue-600 to-cyan-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-cyan-500/20 hover:from-blue-500 hover:to-cyan-400 disabled:opacity-50 cursor-pointer"
+                />
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Full Name
+                  <Input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="mt-2 w-full rounded-2xl border border-white/15 bg-slate-950/75 p-3.5 text-sm font-normal normal-case text-white outline-none focus:border-cyan-400"
+                  />
+                </label>
+
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Phone
+                  <Input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="mt-2 w-full rounded-2xl border border-white/15 bg-slate-950/75 p-3.5 text-sm font-normal normal-case text-white outline-none focus:border-cyan-400"
+                  />
+                </label>
+
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <span>Department</span>
+                  <StylishSelect
+                    value={department}
+                    options={DEPARTMENTS}
+                    onChange={(nextDept) => {
+                      setDepartment(nextDept);
+                      const validRoles = DEPARTMENT_ROLES[nextDept] || [];
+                      if (validRoles.length > 0 && !validRoles.includes(designation)) {
+                        setDesignation(validRoles[0]);
+                      }
+                    }}
+                  />
+                </div>
+
+                <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <span>Job Role</span>
+                  <StylishSelect
+                    value={designation}
+                    options={DEPARTMENT_ROLES[department] || DEPARTMENT_ROLES.IT}
+                    onChange={setDesignation}
+                  />
+                </div>
+              </div>
             </section>
 
-            <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
-              <h2 className="mb-2 text-xl font-bold">Password</h2>
-              <p className="mb-4 text-sm text-slate-400">
-                Enter your current password only when you want to set a new one.
-              </p>
+            <section className="relative overflow-hidden rounded-4xl border border-white/15 bg-linear-to-br from-white/8 via-white/5 to-slate-900/60 p-6 shadow-2xl backdrop-blur-2xl">
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-500/20 text-violet-300 ring-1 ring-violet-400/30">
+                    <LockKeyhole size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg sm:text-xl font-bold text-white">Change Password</h2>
+                    <p className="text-xs text-slate-400">
+                      Enter your current password to set a new one
+                    </p>
+                  </div>
+                </div>
+
+                <Button
+                  text={saving ? "Updating..." : "Update Password"}
+                  onClick={saveProfile}
+                  disabled={saving}
+                  className="rounded-2xl bg-linear-to-r from-violet-600 to-indigo-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-violet-500/20 hover:from-violet-500 hover:to-indigo-400 disabled:opacity-50 cursor-pointer"
+                />
+              </div>
               <div className="grid gap-4 md:grid-cols-3">
-                <label className="text-sm text-slate-400">
-                  Current password
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Current Password
                   <Input
                     type="password"
+                    placeholder="Current password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-blue-500"
+                    className="mt-2 w-full rounded-2xl border border-white/15 bg-slate-950/75 p-3.5 text-sm font-normal normal-case text-white outline-none focus:border-violet-400"
                   />
                 </label>
-                <label className="text-sm text-slate-400">
-                  New password
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  New Password
                   <Input
                     type="password"
+                    placeholder="New password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-blue-500"
+                    className="mt-2 w-full rounded-2xl border border-white/15 bg-slate-950/75 p-3.5 text-sm font-normal normal-case text-white outline-none focus:border-violet-400"
                   />
                 </label>
-                <label className="text-sm text-slate-400">
-                  Confirm new password
+                <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Confirm Password
                   <Input
                     type="password"
+                    placeholder="Confirm password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="mt-2 w-full rounded-2xl border border-slate-700 bg-slate-950 p-3 text-white outline-none focus:border-blue-500"
+                    className="mt-2 w-full rounded-2xl border border-white/15 bg-slate-950/75 p-3.5 text-sm font-normal normal-case text-white outline-none focus:border-violet-400"
                   />
                 </label>
               </div>
-              <Button
-                text={saving ? "Saving..." : "Update password"}
-                onClick={saveProfile}
-                disabled={saving}
-                className="mt-5 rounded-2xl bg-indigo-600 px-5 py-3 font-bold text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-              />
             </section>
 
-            <section className="rounded-3xl border border-slate-800 bg-slate-900 p-6">
+            <section className="relative overflow-hidden rounded-4xl border border-white/15 bg-linear-to-br from-white/8 via-white/5 to-slate-900/60 p-6 shadow-2xl backdrop-blur-2xl">
               <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <h2 className="text-xl font-bold">Face re-enrollment</h2>
-                  <p className="mt-1 text-sm text-slate-400">
-                    Use this when face verification is failing repeatedly.
-                  </p>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-400/30">
+                    <ScanFace size={20} />
+                  </div>
+                  <div>
+                    <h2 className="text-lg sm:text-xl font-bold text-white">Face Re-enrollment</h2>
+                    <p className="text-xs text-slate-400">
+                      Update biometric face profile if verification fails
+                    </p>
+                  </div>
                 </div>
                 <Button
                   text={
                     showFaceEnrollment
-                      ? "Close re-enrollment"
-                      : "Start re-enrollment"
+                      ? "Close Re-enrollment"
+                      : "Start Re-enrollment"
                   }
                   onClick={() => {
                     setShowFaceEnrollment((value) => !value);
                     setCapturedImage(null);
                   }}
-                  className="rounded-2xl bg-cyan-600 px-5 py-3 font-bold hover:bg-cyan-700 cursor-pointer"
+                  className="rounded-2xl border border-cyan-400/30 bg-cyan-500/15 px-5 py-3 text-sm font-bold text-cyan-200 hover:bg-cyan-500/25 cursor-pointer"
                 />
               </div>
 

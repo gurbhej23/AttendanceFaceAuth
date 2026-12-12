@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { MessageSquare, Search, Users } from "lucide-react";
+import { ChevronUp, MessageSquare, Search, Users } from "lucide-react";
 import API from "../services/api";
 import DirectChatPopup from "./DirectChatPopup";
 import GroupChatPopup from "./GroupChatPopup";
@@ -18,6 +18,7 @@ const HIDDEN_PATHS = new Set([
   "/verify-choice",
   "/verify-face",
   "/verify-otp",
+  "/verify-pin",
   "/forgot-password",
 ]);
 
@@ -335,66 +336,78 @@ export default function MessagingDrawer() {
 
   const drawerPanel = (
     <div
-      className={`flex flex-col overflow-hidden border border-slate-700/60 bg-slate-900/98 shadow-2xl backdrop-blur-xl ${isMobile
+      className={`flex flex-col overflow-hidden border border-white/15 bg-slate-900/95 shadow-2xl shadow-black/70 backdrop-blur-2xl ${isMobile
         ? "max-h-[min(85dvh,640px)] w-full rounded-t-3xl border-b-0"
-        : "max-h-[min(75vh,520px)] w-full rounded-t-2xl border-b-0"
+        : "max-h-[min(75vh,520px)] w-full rounded-t-3xl border-b-0"
         }`}
     >
-      <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-        <p className="text-sm font-bold text-white">Messages</p>
+      <div className="flex items-center justify-between border-b border-white/10 bg-linear-to-r from-white/5 to-cyan-500/10 px-4 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-300 ring-1 ring-cyan-400/30">
+            <MessageSquare className="h-4 w-4" />
+          </span>
+          <div>
+            <p className="text-sm font-bold text-white leading-tight">Messages</p>
+            <p className="text-[11px] text-slate-400">
+              {contacts.length} contacts · {groups.length} groups
+            </p>
+          </div>
+        </div>
         {isMobile && (
           <Button
             text="Close"
             type="button"
             onClick={() => setExpanded(false)}
-            className="rounded-lg px-2 py-1 text-xs font-semibold text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer"
+            className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
           />
         )}
       </div>
-      <div className="border-b border-slate-800 p-3">
+
+      <div className="border-b border-white/10 p-3 space-y-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search conversations"
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 py-2.5 pl-9 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-cyan-600"
+            placeholder="Search conversations..."
+            className="w-full rounded-2xl border border-white/10 bg-slate-950/75 py-2.5 pl-10 pr-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-cyan-400/60"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 gap-1.5 rounded-2xl border border-white/10 bg-slate-950/60 p-1">
+          <Button
+            text={
+              <span className="flex items-center justify-center gap-2">
+                <span>Personal</span>
+                <NotificationBadge count={summary.direct} />
+              </span>
+            }
+            type="button"
+            onClick={() => setTab("direct")}
+            className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${tab === "direct"
+              ? "bg-linear-to-r from-blue-600 to-cyan-500 text-white shadow-md shadow-cyan-500/20"
+              : "text-slate-400 hover:text-white"
+              }`}
+          />
+          <Button
+            text={
+              <span className="flex items-center justify-center gap-2">
+                <span>Groups</span>
+                <NotificationBadge count={summary.group} />
+              </span>
+            }
+            type="button"
+            onClick={() => setTab("group")}
+            className={`rounded-xl py-2 text-xs font-semibold transition cursor-pointer ${tab === "group"
+              ? "bg-linear-to-r from-violet-600 to-indigo-500 text-white shadow-md shadow-violet-500/20"
+              : "text-slate-400 hover:text-white"
+              }`}
           />
         </div>
       </div>
 
-      <div className="flex border-b border-slate-800 px-3">
-        <Button
-          text={
-            <>
-              Personal
-              <NotificationBadge count={summary.direct} /> </>
-          }
-          type="button"
-          onClick={() => setTab("direct")}
-          className={`flex flex-1 items-center justify-center gap-2 border-b-2 py-3 text-sm font-semibold transition cursor-pointer ${tab === "direct"
-            ? "border-cyan-500 text-cyan-300"
-            : "border-transparent text-slate-500 hover:text-slate-300"
-            }`}
-        />
-        <Button
-          text={
-            <>
-              Groups
-              <NotificationBadge count={summary.group} /> 
-              </>
-          }
-          type="button"
-          onClick={() => setTab("group")}
-          className={`flex flex-1 items-center justify-center gap-2 border-b-2 py-3 text-sm font-semibold transition cursor-pointer ${tab === "group"
-            ? "border-violet-500 text-violet-300"
-            : "border-transparent text-slate-500 hover:text-slate-300"
-            }`}
-        />
-      </div>
-
-      <div className="pro-chat-scroll min-h-0 flex-1">
+      <div className="pro-chat-scroll min-h-0 flex-1 divide-y divide-white/5">
         {loading ? (
           <p className="p-6 text-center text-sm text-slate-500">
             Loading conversations...
@@ -412,22 +425,22 @@ export default function MessagingDrawer() {
                 onClick={() =>
                   openChat({ type: "direct", id: contact.employee_id })
                 }
-                className="flex w-full items-center gap-3 border-b border-slate-800/60 px-4 py-3 text-left transition hover:bg-slate-800/70 cursor-pointer"
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.06] cursor-pointer"
               >
                 <div className="relative h-11 w-11 shrink-0">
                   {contact.profile_img ? (
                     <img
                       src={getMediaUrl(contact.profile_img)}
                       alt={contact.name}
-                      className="h-11 w-11 rounded-full object-cover"
+                      className="h-11 w-11 rounded-full object-cover ring-2 ring-white/10"
                     />
                   ) : (
-                    <div className="grid h-11 w-11 place-items-center rounded-full bg-cyan-700 text-sm font-bold text-white">
+                    <div className="grid h-11 w-11 place-items-center rounded-full bg-linear-to-br from-blue-500 to-cyan-500 text-sm font-bold text-white ring-2 ring-white/10">
                       {contact.name.charAt(0)}
                     </div>
                   )}
                   <span
-                    className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-slate-900 ${contact.is_online ? "bg-green-400" : "bg-slate-500"
+                    className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-slate-900 ${contact.is_online ? "bg-emerald-400" : "bg-slate-500"
                       }`}
                   />
                 </div>
@@ -440,7 +453,7 @@ export default function MessagingDrawer() {
                       count={unreadByContact[contact.employee_id] || 0}
                     />
                   </div>
-                  <p className="truncate text-xs text-slate-500">
+                  <p className="truncate text-xs text-slate-400 mt-0.5">
                     {contact.is_online
                       ? "Online"
                       : contact.role === "hr"
@@ -463,17 +476,17 @@ export default function MessagingDrawer() {
               key={group.id}
               type="button"
               onClick={() => openChat({ type: "group", id: group.id })}
-              className="flex w-full items-center gap-3 border-b border-slate-800/60 px-4 py-3 text-left transition hover:bg-slate-800/70 cursor-pointer"
+              className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[0.06] cursor-pointer"
             >
               <div className="relative h-11 w-11 shrink-0">
                 {group.group_img ? (
                   <img
                     src={getMediaUrl(group.group_img)}
                     alt={group.group_name}
-                    className="h-11 w-11 rounded-full object-cover"
+                    className="h-11 w-11 rounded-full object-cover ring-2 ring-white/10"
                   />
                 ) : (
-                  <div className="grid h-11 w-11 place-items-center rounded-full bg-violet-700 text-white">
+                  <div className="grid h-11 w-11 place-items-center rounded-full bg-linear-to-br from-violet-600 to-indigo-500 text-white ring-2 ring-white/10">
                     <Users className="h-5 w-5" />
                   </div>
                 )}
@@ -485,7 +498,7 @@ export default function MessagingDrawer() {
                   </p>
                   <NotificationBadge count={unreadByGroup[group.id] || 0} />
                 </div>
-                <p className="truncate text-xs text-slate-500">
+                <p className="truncate text-xs text-slate-400 mt-0.5">
                   {group.member_count
                     ? `${group.member_count} members`
                     : "Group chat"}
@@ -502,28 +515,53 @@ export default function MessagingDrawer() {
     <button
       type="button"
       onClick={() => setExpanded((v) => !v)}
-      className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full md:rounded-none border border-cyan-500/40 bg-slate-900/95 text-cyan-400 shadow-xl shadow-cyan-950/40 backdrop-blur-xl transition hover:scale-105 hover:border-cyan-400 active:scale-95 md:h-12 md:w-full md:max-w-none md:justify-start md:gap-3 md:border-b-1 md:px-4 md:py-0 md:hover:scale-100 cursor-pointer"
+      className={`group relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-white/15 bg-linear-to-r from-slate-900/95 via-slate-900/90 to-cyan-950/75 text-cyan-300 shadow-2xl shadow-black/50 backdrop-blur-2xl transition-all duration-200 hover:border-cyan-400/50 cursor-pointer md:h-13 md:w-full md:justify-between md:px-4 ${
+        expanded
+          ? "md:rounded-b-2xl md:rounded-t-none md:border-t-white/10"
+          : "md:rounded-2xl hover:scale-105 md:hover:scale-100 md:hover:-translate-y-0.5"
+      }`}
       aria-label={expanded ? "Close messages" : "Open messages"}
     >
       <MessageSquare className="h-6 w-6 md:hidden" />
-      <div className="relative hidden md:block">
-        {profileImg ? (
-          <img
-            src={profileImg}
-            alt={employeeName}
-            className="h-8 w-8 rounded-full object-cover"
-          />
-        ) : (
-          <div className="grid h-8 w-8 place-items-center rounded-full bg-cyan-700 text-xs font-bold text-white">
-            {employeeName.charAt(0)}
-          </div>
-        )}
+      <div className="hidden md:flex items-center gap-3 min-w-0">
+        <div className="relative shrink-0">
+          {profileImg ? (
+            <img
+              src={profileImg}
+              alt={employeeName}
+              className="h-8 w-8 rounded-full object-cover ring-2 ring-cyan-400/40"
+            />
+          ) : (
+            <div className="grid h-8 w-8 place-items-center rounded-full bg-linear-to-br from-blue-500 to-cyan-400 text-xs font-bold text-white ring-2 ring-cyan-400/40">
+              {employeeName.charAt(0)}
+            </div>
+          )}
+          <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-slate-900 bg-emerald-400" />
+        </div>
+        <div className="text-left min-w-0">
+          <p className="text-sm font-bold text-white leading-tight">Messages</p>
+          <p className="text-[11px] text-slate-400 truncate">
+            {summary.total > 0 ? `${summary.total} unread` : "Team & direct chat"}
+          </p>
+        </div>
       </div>
-      <span className="hidden text-sm font-semibold text-white md:inline">
-        Messages
-      </span>
+
+      <div className="hidden md:flex items-center gap-2">
+        {summary.total > 0 && (
+          <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white shadow">
+            {summary.total > 99 ? "99+" : summary.total}
+          </span>
+        )}
+        <ChevronUp
+          size={18}
+          className={`text-slate-400 transition-transform duration-200 group-hover:text-cyan-300 ${
+            expanded ? "rotate-180" : "rotate-0"
+          }`}
+        />
+      </div>
+
       {summary.total > 0 && (
-        <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white ring-2 ring-slate-900">
+        <span className="md:hidden absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white ring-2 ring-slate-900">
           {summary.total > 99 ? "99+" : summary.total}
         </span>
       )}

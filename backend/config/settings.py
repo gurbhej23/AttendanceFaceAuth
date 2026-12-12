@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import mongoengine as me
@@ -185,6 +186,10 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": [
         "employees.permissions.EmployeeAccessPermission",
     ],
+}
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(days=7),
 }
  
 SENDGRID_API_KEY = os.getenv("SENDGRID_API_KEY", "") 

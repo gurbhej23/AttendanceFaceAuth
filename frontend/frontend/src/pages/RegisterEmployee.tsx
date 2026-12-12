@@ -6,10 +6,12 @@ import API, { FACE_REQUEST_TIMEOUT_MS } from "../services/api";
 import Input from "../components/Input";
 import Button from "../components/Button";
 import MessageOverlay from "../components/MessageOverlay";
+import StylishSelect, {
+  DEPARTMENT_ROLES,
+  DEPARTMENTS,
+} from "../components/StylishSelect";
 import {
   BadgeCheck,
-  BriefcaseBusiness,
-  ChevronDown,
   FileText,
   KeyRound,
   Mail,
@@ -19,7 +21,7 @@ import {
   UserRound,
 } from "lucide-react";
 
-type Step = "form" | "otp" | "face";
+type Step = "form" | "otp" | "method" | "face" | "pin";
 type VerifyMethod = "email" | "phone";
 type BorderStatus = "idle" | "scanning" | "success" | "error";
 
@@ -38,10 +40,12 @@ export default function Register() {
   const [capturedImage, setCapturedImage] = useState<string | null>(null);
   const [message, setMessage] = useState("Position your face in the oval");
 
-  // OTP state
+  // OTP & PIN state
   const [otp, setOtp] = useState("");
   const [otpVerified, setOtpVerified] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [attendancePin, setAttendancePin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
   const [cvFileName, setCvFileName] = useState("");
   const [cvFile, setCvFile] = useState("");
   const [overlay, setOverlay] = useState<{
@@ -123,7 +127,7 @@ export default function Register() {
       if (response.data.success) {
         setOtpVerified(true);
         setError("");
-        setTimeout(() => setStep("face"), 800);
+        setTimeout(() => setStep("method"), 700);
       } else {
         setError(response.data.error || "Invalid OTP");
       }
@@ -172,10 +176,10 @@ export default function Register() {
             const idx = (y * W + x) * 4;
             blur += Math.abs(
               -4 * data[idx] +
-                data[((y - 1) * W + x) * 4] +
-                data[((y + 1) * W + x) * 4] +
-                data[(y * W + (x - 1)) * 4] +
-                data[(y * W + (x + 1)) * 4],
+              data[((y - 1) * W + x) * 4] +
+              data[((y + 1) * W + x) * 4] +
+              data[(y * W + (x - 1)) * 4] +
+              data[(y * W + (x + 1)) * 4],
             );
           }
         if (blur / (W * H) < 4.5)
@@ -232,8 +236,8 @@ export default function Register() {
       const lineY = ovalY - ovalRY + scanOffset * ovalRY * 2;
       const halfW = Math.sqrt(
         Math.max(0, 1 - Math.pow((lineY - ovalY) / ovalRY, 2)) *
-          ovalRX *
-          ovalRX,
+        ovalRX *
+        ovalRX,
       );
       ctx.save();
       const grad = ctx.createLinearGradient(
@@ -303,10 +307,21 @@ export default function Register() {
   };
 
   // ── Register submit ───────────────────────────────────────────────────────
-  const handleRegisterSubmit = async () => {
-    if (!capturedImage) {
+  const handleRegisterSubmit = async (method: "face" | "pin" = "face") => {
+    if (method === "face" && !capturedImage) {
       setError("Please capture your face");
       return;
+    }
+    if (method === "pin") {
+      const trimmedPin = attendancePin.trim();
+      if (!/^\d{4,6}$/.test(trimmedPin)) {
+        setError("Attendance PIN must be 4 to 6 digits");
+        return;
+      }
+      if (trimmedPin !== confirmPin.trim()) {
+        setError("PIN and Confirm PIN do not match");
+        return;
+      }
     }
     if (!cvFile) {
       setError("Please upload your CV");
@@ -315,18 +330,34 @@ export default function Register() {
     setLoading(true);
     setError("");
     try {
+      const payload =
+        method === "face"
+          ? {
+            name: formData.name,
+            email: formData.email,
+            phone: formData.phone,
+            department: formData.department,
+            designation: formData.designation,
+            registration_method: "face",
+            image: capturedImage,
+            cv_file: cvFile,
+            cv_file_name: cvFileName,
+          }
+          : {
+            name: formData.name,
+            email: formData.email,
+            phone: formData.phone,
+            department: formData.department,
+            designation: formData.designation,
+            registration_method: "pin",
+            attendance_pin: attendancePin.trim(),
+            cv_file: cvFile,
+            cv_file_name: cvFileName,
+          };
+
       const response = await API.post(
         "/employees/register/",
-        {
-          name: formData.name,
-          email: formData.email,
-          phone: formData.phone,
-          department: formData.department,
-          designation: formData.designation,
-          image: capturedImage,
-          cv_file: cvFile,
-          cv_file_name: cvFileName,
-        },
+        payload,
         { timeout: FACE_REQUEST_TIMEOUT_MS },
       );
       if (response.data.success) {
@@ -334,7 +365,7 @@ export default function Register() {
         const successMessage = credentials
           ? `${response.data.message}\n\nEmployee ID: ${credentials.employee_id}\nTemporary password: ${credentials.password}`
           : response.data.message ||
-            `Your Employee ID and password have been sent to ${formData.email}.`;
+          `Your Employee ID and password have been sent to ${formData.email}.`;
         setOverlay({
           title: "Registration successful",
           message: successMessage,
@@ -388,7 +419,7 @@ export default function Register() {
   };
 
   const renderFormStep = () => (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-linear-to-br from-[#020617] via-[#0f172a] to-[#111827] p-6">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-transparent p-6">
       {overlay && (
         <MessageOverlay
           title={overlay.title}
@@ -397,71 +428,77 @@ export default function Register() {
           loading={overlay.loading}
         />
       )}
-      <div className="absolute -left-25 -top-30 h-87.5 w-87.5 rounded-full bg-blue-500/20 blur-3xl" />
-      <div className="absolute -bottom-30 -right-25 h-87.5 w-87.5 rounded-full bg-cyan-500/20 blur-3xl" />
+      <div className="pointer-events-none absolute -left-25 -top-30 h-87.5 w-87.5 rounded-full bg-blue-500/20 blur-3xl animate-pulse" />
+      <div className="pointer-events-none absolute -bottom-30 -right-25 h-87.5 w-87.5 rounded-full bg-cyan-500/20 blur-3xl animate-pulse" />
 
-      <div className="relative grid w-full max-w-6xl gap-5 rounded-[36px] border border-white/15 bg-white/8 p-5 shadow-2xl backdrop-blur-2xl lg:grid-cols-[270px_1fr_270px]">
-        <section className="rounded-[28px] border border-white/12 bg-white/8 p-6 shadow-inner">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-slate-950/70 text-blue-200">
-            <BadgeCheck size={30} />
-          </div>
-          <h1 className="mt-5 text-center text-3xl font-bold text-white">
-            Attendance
-          </h1>
-          <p className="mt-1 text-center text-xs text-slate-400">
-            Smart Face Recognition System
-          </p>
+      <div className="relative grid w-full max-w-6xl gap-5 rounded-[34px] border border-white/15 bg-linear-to-br from-white/10 via-white/5 to-slate-900/75 p-5 shadow-2xl shadow-black/60 backdrop-blur-2xl lg:grid-cols-[260px_1fr_270px]">
+        <section className="relative z-10 flex flex-col justify-between rounded-[26px] border border-white/12 bg-slate-950/55 p-6 shadow-inner">
+          <div>
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-400/35 bg-cyan-500/15 text-cyan-300 shadow-lg shadow-cyan-500/20">
+              <BadgeCheck size={28} />
+            </div>
+            <h1 className="mt-4 text-center bg-linear-to-r from-white via-blue-100 to-cyan-300 bg-clip-text text-3xl font-bold text-transparent">
+              Attendance
+            </h1>
+            <p className="mt-1 text-center text-xs text-slate-400">
+              Smart Face Recognition System
+            </p>
 
-          <div className="mt-8 space-y-3">
-            {[
-              ["1", "Employee details", true],
-              ["2", "Email verification", false],
-              ["3", "Face enrollment", false],
-            ].map(([number, label, active]) => (
-              <div
-                key={String(label)}
-                className={`flex items-center gap-3 rounded-2xl border p-3 text-sm ${
-                  active
-                    ? "border-blue-400/40 bg-blue-500/15 text-blue-200"
-                    : "border-slate-700 bg-slate-950/50 text-slate-400"
-                }`}
-              >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+            <div className="mt-7 space-y-2.5">
+              {[
+                ["1", "Employee details", true],
+                ["2", "Email verification", false],
+                ["3", "Face or PIN setup", false],
+              ].map(([number, label, active]) => (
+                <div
+                  key={String(label)}
+                  className={`flex items-center gap-3 rounded-2xl border p-3 text-xs sm:text-sm ${
                     active
-                      ? "bg-linear-to-r from-blue-600 to-cyan-500 text-white"
-                      : "bg-slate-800 text-slate-400"
+                      ? "border-cyan-400/40 bg-linear-to-r from-blue-600/25 to-cyan-500/15 text-cyan-200 shadow-md shadow-cyan-500/10"
+                      : "border-white/10 bg-slate-950/60 text-slate-400"
                   }`}
                 >
-                  {number}
-                </span>
-                <span className="font-semibold">{label}</span>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-8 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4 text-sm leading-6 text-cyan-100">
-            Account credentials are generated after verification and sent to the
-            selected contact method.
-          </div>
-        </section>
-
-        <section className="rounded-[28px] border border-white/12 bg-white/8 p-6 shadow-inner">
-          <div className="mb-4">
-            <div>
-              <h2 className="text-3xl font-bold text-white">
-                Create Employee Account
-              </h2>
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${
+                      active
+                        ? "bg-linear-to-r from-blue-600 to-cyan-500 text-white"
+                        : "bg-slate-800 text-slate-400"
+                    }`}
+                  >
+                    {number}
+                  </span>
+                  <span className="font-semibold">{label}</span>
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="grid gap-3 md:grid-cols-1">
-            <label className="block text-sm text-slate-300">
+          <div className="mt-6 rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-4 text-xs leading-5 text-cyan-100/90">
+            Account credentials are generated after verification and sent to your
+            registered email.
+          </div>
+        </section>
+
+        <section className="rounded-[26px] border border-white/12 bg-slate-950/45 p-6 shadow-inner">
+          <div className="mb-5">
+            <span className="inline-block rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-cyan-300">
+              Onboarding · Step 1
+            </span>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold text-white">
+              Create Employee Account
+            </h2>
+            <p className="mt-1 text-xs text-slate-400">
+              Fill in your personal, role, and CV details below
+            </p>
+          </div>
+
+          <div className="grid gap-3.5">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Full Name *
-              <div className="relative mt-2">
+              <div className="relative mt-1.5">
                 <UserRound
-                  size={20}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                  size={18}
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <Input
                   type="text"
@@ -470,55 +507,57 @@ export default function Register() {
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 p-4 pl-12 text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500"
+                  className="w-full rounded-2xl border border-white/15 bg-slate-950/80 py-3.5 pl-11 pr-4 text-sm font-normal normal-case text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-400"
                 />
               </div>
             </label>
 
-            <label className="block text-sm text-slate-300">
-              Email Address *
-              <div className="relative mt-2">
-                <Mail
-                  size={20}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <Input
-                  type="email"
-                  placeholder="employee@company.com"
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 p-4 pl-12 text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500"
-                />
-              </div>
-            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Email Address *
+                <div className="relative mt-1.5">
+                  <Mail
+                    size={18}
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <Input
+                    type="email"
+                    placeholder="employee@company.com"
+                    value={formData.email}
+                    onChange={(e) =>
+                      setFormData({ ...formData, email: e.target.value })
+                    }
+                    className="w-full rounded-2xl border border-white/15 bg-slate-950/80 py-3.5 pl-11 pr-4 text-sm font-normal normal-case text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-400"
+                  />
+                </div>
+              </label>
 
-            <label className="block text-sm text-slate-300">
-              Phone Number
-              <div className="relative mt-2">
-                <Phone
-                  size={20}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                />
-                <Input
-                  type="tel"
-                  placeholder="+91 9876543210"
-                  value={formData.phone}
-                  onChange={(e) =>
-                    setFormData({ ...formData, phone: e.target.value })
-                  }
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 p-4 pl-12 text-white outline-none transition placeholder:text-slate-500 focus:border-blue-500"
-                />
-              </div>
-            </label>
+              <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Phone Number
+                <div className="relative mt-1.5">
+                  <Phone
+                    size={18}
+                    className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                  />
+                  <Input
+                    type="tel"
+                    placeholder="+91 9876543210"
+                    value={formData.phone}
+                    onChange={(e) =>
+                      setFormData({ ...formData, phone: e.target.value })
+                    }
+                    className="w-full rounded-2xl border border-white/15 bg-slate-950/80 py-3.5 pl-11 pr-4 text-sm font-normal normal-case text-white outline-none transition placeholder:text-slate-500 focus:border-cyan-400"
+                  />
+                </div>
+              </label>
+            </div>
 
-            <label className="block text-sm text-slate-300">
-              CV / Resume *
-              <div className="relative mt-2">
+            <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              CV / Resume (PDF) *
+              <div className="relative mt-1.5">
                 <FileText
-                  size={20}
-                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                  size={18}
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <input
                   type="file"
@@ -550,167 +589,134 @@ export default function Register() {
                       setError("Could not read selected CV");
                     }
                   }}
-                  className="w-full rounded-2xl border border-slate-700 bg-slate-950/80 p-4 pl-12 text-sm text-slate-300 file:mr-4 file:rounded-xl file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-blue-700"
+                  className="w-full rounded-2xl border border-white/15 bg-slate-950/80 py-3 pl-11 pr-4 text-xs font-normal normal-case text-slate-300 file:mr-3 file:rounded-xl file:border-0 file:bg-linear-to-r file:from-blue-600 file:to-cyan-500 file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:opacity-90 cursor-pointer"
                 />
               </div>
-              <span className="mt-2 block truncate text-xs text-slate-500">
+              <span className="mt-1.5 block truncate text-[11px] font-normal normal-case text-slate-500">
                 {cvFileName || "PDF only, max 5MB"}
               </span>
             </label>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block text-sm text-slate-300">
-                Department *
-                <div className="relative mt-2">
-                  <BriefcaseBusiness
-                    size={20}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                  <select
-                    value={formData.department}
-                    onChange={(e) =>
-                      setFormData({ ...formData, department: e.target.value })
-                    }
-                    className="w-full appearance-none rounded-2xl border border-slate-700 bg-slate-950/80 p-4 pl-12 pr-10 text-white outline-none transition focus:border-blue-500"
-                  >
-                    <option value="IT">IT</option>
-                    <option value="HR">HR</option>
-                    <option value="Finance">Finance</option>
-                    <option value="Operations">Operations</option>
-                    <option value="Sales">Sales</option>
-                    <option value="Marketing">Marketing</option>
-                  </select>
-                  <ChevronDown
-                    size={20}
-                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-300"
-                  />
-                </div>
-              </label>
 
-              <label className="block text-sm text-slate-300">
-                Job Role *
-                <div className="relative mt-2">
-                  <BriefcaseBusiness
-                    size={20}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                  <select
-                    value={formData.designation}
-                    onChange={(e) =>
-                      setFormData({ ...formData, designation: e.target.value })
-                    }
-                    className="w-full appearance-none rounded-2xl border border-slate-700 bg-slate-950/80 p-4 pl-12 pr-10 text-white outline-none transition focus:border-blue-500"
-                  >
-                    <option value="Software Engineer">Software Engineer</option>
-                    <option value="Frontend Developer">
-                      Frontend Developer
-                    </option>
-                    <option value="Backend Developer">Backend Developer</option>
-                    <option value="QA Engineer">QA Engineer</option>
-                    <option value="HR Executive">HR Executive</option>
-                    <option value="Accountant">Accountant</option>
-                    <option value="Operations Executive">
-                      Operations Executive
-                    </option>
-                    <option value="Sales Executive">Sales Executive</option>
-                    <option value="Full Stack Developer">
-                      Full Stack Developer
-                    </option>
-                    <option value="DevOps Engineer">DevOps Engineer</option>
-                    <option value="UI/UX Designer">UI/UX Designer</option>
-                    <option value="Intern">Intern</option>
-                    <option value="Project Manager">Project Manager</option>
-                  </select>
-                  <ChevronDown
-                    size={20}
-                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-300"
-                  />
-                </div>
-              </label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span>Department *</span>
+                <StylishSelect
+                  value={formData.department}
+                  options={DEPARTMENTS}
+                  onChange={(nextDept) => {
+                    const roles = DEPARTMENT_ROLES[nextDept] || [];
+                    const nextRole = roles.includes(formData.designation)
+                      ? formData.designation
+                      : roles[0] || "";
+                    setFormData({
+                      ...formData,
+                      department: nextDept,
+                      designation: nextRole,
+                    });
+                  }}
+                />
+              </div>
+
+              <div className="block text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                <span>Job Role *</span>
+                <StylishSelect
+                  value={formData.designation}
+                  options={DEPARTMENT_ROLES[formData.department] || DEPARTMENT_ROLES.IT}
+                  onChange={(nextRole) =>
+                    setFormData({ ...formData, designation: nextRole })
+                  }
+                />
+              </div>
             </div>
           </div>
           {error && (
-            <div className="mt-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-center text-sm text-red-300">
+            <div className="mt-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-3.5 text-center text-xs text-red-300">
               {error}
             </div>
           )}
         </section>
 
-        <section className="rounded-[28px] border border-white/12 bg-white/8 p-6 shadow-inner">
-          <p className="text-lg font-semibold text-white">Verification</p>
+        <section className="flex flex-col justify-between rounded-[26px] border border-white/12 bg-slate-950/55 p-6 shadow-inner">
+          <div>
+            <p className="text-base font-bold text-white">Verification</p>
+            <p className="mt-1 text-xs text-slate-400">
+              Choose how to verify your identity
+            </p>
 
-          <div className="mt-5 grid grid-cols-1 gap-3">
-            <button
-              type="button"
-              onClick={() => setVerifyMethod("email")}
-              className={`flex items-center gap-3 rounded-2xl border p-4 text-left text-sm font-semibold transition ${
-                verifyMethod === "email"
-                  ? "border-blue-400/50 bg-blue-500/15 text-blue-200"
-                  : "border-slate-700 bg-slate-950/50 text-slate-400 hover:border-slate-500"
-              }`}
-            >
-              <Mail size={20} />
-              Email OTP
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!formData.phone) {
+            <div className="mt-4 grid grid-cols-1 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setVerifyMethod("email")}
+                className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left text-xs font-semibold transition cursor-pointer ${
+                  verifyMethod === "email"
+                    ? "border-cyan-400/50 bg-linear-to-r from-blue-600/25 to-cyan-500/15 text-cyan-200 shadow-md shadow-cyan-500/10"
+                    : "border-white/10 bg-slate-950/60 text-slate-400 hover:border-white/25"
+                }`}
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-300">
+                  <Mail size={16} />
+                </span>
+                <span>Email OTP</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!formData.phone) {
+                    setError(
+                      "Enter a phone number first to use SMS verification",
+                    );
+                    return;
+                  }
                   setError(
-                    "Enter a phone number first to use SMS verification",
+                    "SMS verification is not available yet. Please use Email OTP.",
                   );
-                  return;
-                }
-                setError(
-                  "SMS verification is not available yet. Please use Email OTP.",
-                );
-              }}
-              className={`flex items-center gap-3 rounded-2xl border p-4 text-left text-sm font-semibold transition ${
-                verifyMethod === "phone"
-                  ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-200"
-                  : "border-slate-700 bg-slate-950/50 text-slate-400 hover:border-slate-500"
-              }`}
-            >
-              <Phone size={20} />
-              SMS OTP
-            </button>
-          </div>
+                }}
+                className={`flex items-center gap-3 rounded-2xl border p-3.5 text-left text-xs font-semibold transition cursor-pointer ${
+                  verifyMethod === "phone"
+                    ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-200"
+                    : "border-white/10 bg-slate-950/60 text-slate-400 hover:border-white/25"
+                }`}
+              >
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-slate-800 text-slate-400">
+                  <Phone size={16} />
+                </span>
+                <span>SMS OTP</span>
+              </button>
+            </div>
 
-          <div className="mt-6 space-y-3">
-            <div className="flex items-start gap-3 rounded-2xl border border-slate-700 bg-slate-950/50 p-4">
-              <ShieldCheck className="mt-0.5 text-blue-300" size={20} />
-              <p className="text-sm leading-6 text-slate-300">
-                Email verification is required before face enrollment opens.
-              </p>
-            </div>
-            <div className="flex items-start gap-3 rounded-2xl border border-slate-700 bg-slate-950/50 p-4">
-              <ScanFace className="mt-0.5 text-cyan-300" size={20} />
-              <p className="text-sm leading-6 text-slate-300">
-                A clear face capture is used for attendance verification.
-              </p>
-            </div>
-            <div className="flex items-start gap-3 rounded-2xl border border-slate-700 bg-slate-950/50 p-4">
-              <KeyRound className="mt-0.5 text-blue-300" size={20} />
-              <p className="text-sm leading-6 text-slate-300">
-                Employee ID and password are issued after registration.
-              </p>
+            <div className="mt-5 space-y-2.5">
+              <div className="flex items-start gap-2.5 rounded-2xl border border-white/10 bg-slate-950/60 p-3.5">
+                <ShieldCheck className="mt-0.5 shrink-0 text-blue-300" size={17} />
+                <p className="text-xs leading-5 text-slate-300">
+                  Email verification is required before Step 3 opens.
+                </p>
+              </div>
+              <div className="flex items-start gap-2.5 rounded-2xl border border-white/10 bg-slate-950/60 p-3.5">
+                <ScanFace className="mt-0.5 shrink-0 text-cyan-300" size={17} />
+                <p className="text-xs leading-5 text-slate-300">
+                  Choose Face Scan or Attendance PIN in Step 3.
+                </p>
+              </div>
             </div>
           </div>
 
-          <Button
-            text={loading ? "Sending OTP..." : "Verify & Continue"}
-            onClick={handleRegistrationContinue}
-            disabled={loading}
-            className="mt-6 w-full bg-linear-to-r from-blue-600 to-cyan-500 p-4 text-white font-bold hover:scale-[1.01] hover:shadow-xl hover:shadow-blue-500/30 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-          />
+          <div className="mt-6">
+            <Button
+              text={loading ? "Sending OTP..." : "Verify & Continue →"}
+              onClick={handleRegistrationContinue}
+              disabled={loading}
+              className="w-full bg-linear-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 py-3.5 text-sm text-white font-bold shadow-lg shadow-cyan-500/25 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+            />
 
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-center">
-            <p className="text-sm text-slate-400">Already registered?</p>
-            <Link
-              to="/"
-              className="text-sm font-semibold text-blue-300 transition hover:text-blue-200"
-            >
-              Login
-            </Link>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5 text-center border-t border-white/10 pt-4">
+              <p className="text-xs text-slate-400">Already registered?</p>
+              <Link
+                to="/"
+                className="text-xs font-semibold text-cyan-300 transition hover:text-cyan-200"
+              >
+                Login
+              </Link>
+            </div>
           </div>
         </section>
       </div>
@@ -850,64 +856,36 @@ export default function Register() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="text-slate-300 text-sm mb-2 block">
+                <label className="text-slate-300 text-sm block">
                   <span>Department *</span>
                 </label>
-                <div className="relative">
-                  <select
-                    value={formData.department}
-                    onChange={(e) =>
-                      setFormData({ ...formData, department: e.target.value })
-                    }
-                    className="w-full p-4 pr-10 rounded-2xl bg-slate-900/70 border border-slate-700 text-white outline-none focus:border-blue-500 transition appearance-none"
-                  >
-                    <option value="IT">IT</option>
-                    <option value="HR">HR</option>
-                    <option value="Finance">Finance</option>
-                    <option value="Operations">Operations</option>
-                    <option value="Sales">Sales</option>
-                    <option value="Marketing">Marketing</option>
-                  </select>
-
-                  <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-white">
-                    <ChevronDown size={20} />
-                  </div>
-                </div>
-                <label className="text-slate-300 text-sm mb-2 block">
+                <StylishSelect
+                  value={formData.department}
+                  options={DEPARTMENTS}
+                  onChange={(nextDept) => {
+                    const roles = DEPARTMENT_ROLES[nextDept] || [];
+                    const nextRole = roles.includes(formData.designation)
+                      ? formData.designation
+                      : roles[0] || "";
+                    setFormData({
+                      ...formData,
+                      department: nextDept,
+                      designation: nextRole,
+                    });
+                  }}
+                />
+              </div>
+              <div>
+                <label className="text-slate-300 text-sm block">
                   <span>Job Role *</span>
                 </label>
-                <div className="relative">
-                  <select
-                    value={formData.designation}
-                    onChange={(e) =>
-                      setFormData({ ...formData, designation: e.target.value })
-                    }
-                    className="w-full p-4 rounded-2xl bg-slate-900/70 border border-slate-700 text-white outline-none focus:border-blue-500 transition appearance-none"
-                  >
-                    <option value="Software Engineer">Software Engineer</option>
-                    <option value="Frontend Developer">
-                      Frontend Developer
-                    </option>
-                    <option value="Backend Developer">Backend Developer</option>
-                    <option value="QA Engineer">QA Engineer</option>
-                    <option value="HR Executive">HR Executive</option>
-                    <option value="Accountant">Accountant</option>
-                    <option value="Operations Executive">
-                      Operations Executive
-                    </option>
-                    <option value="Sales Executive">Sales Executive</option>
-                    <option value="Full Stack Developer">
-                      Full Stack Developer
-                    </option>
-                    <option value="DevOps Engineer">DevOps Engineer</option>
-                    <option value="UI/UX Designer">UI/UX Designer</option>
-                    <option value="Intern">Intern</option>
-                    <option value="Project Manager">Project Manager</option>
-                  </select>
-                  <div className="absolute inset-y-0 right-3 flex items-center pointer-events-none text-white">
-                    <ChevronDown size={20} />
-                  </div>
-                </div>
+                <StylishSelect
+                  value={formData.designation}
+                  options={DEPARTMENT_ROLES[formData.department] || DEPARTMENT_ROLES.IT}
+                  onChange={(nextRole) =>
+                    setFormData({ ...formData, designation: nextRole })
+                  }
+                />
               </div>
             </div>
 
@@ -920,11 +898,10 @@ export default function Register() {
                 <button
                   type="button"
                   onClick={() => setVerifyMethod("email")}
-                  className={`p-3 rounded-2xl border text-sm font-medium transition-all ${
-                    verifyMethod === "email"
+                  className={`p-3 rounded-2xl border text-sm font-medium transition-all ${verifyMethod === "email"
                       ? "border-blue-500 bg-blue-500/20 text-blue-300"
                       : "border-slate-700 bg-slate-900/50 text-slate-400 hover:border-slate-500"
-                  }`}
+                    }`}
                 >
                   📧 Email OTP
                 </button>
@@ -941,11 +918,10 @@ export default function Register() {
                       "SMS verification is not available yet. Please use Email OTP.",
                     );
                   }}
-                  className={`p-3 rounded-2xl border text-sm font-medium transition-all ${
-                    verifyMethod === "phone"
+                  className={`p-3 rounded-2xl border text-sm font-medium transition-all ${verifyMethod === "phone"
                       ? "border-cyan-500 bg-cyan-500/20 text-cyan-300"
                       : "border-slate-700 bg-slate-900/50 text-slate-400 hover:border-slate-500"
-                  }`}
+                    }`}
                 >
                   📱 SMS OTP
                 </button>
@@ -996,7 +972,7 @@ export default function Register() {
                 sendOtp();
               }}
               disabled={loading}
-              className="w-full bg-linear-to-r from-blue-600 to-cyan-500 hover:scale-[1.02] hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-300 p-4 rounded-2xl text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn-3d w-full bg-linear-to-r from-blue-600 to-cyan-500 hover:shadow-xl hover:shadow-blue-500/30 transition-all duration-300 p-4 rounded-2xl text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             />
 
             <div className="text-center pt-2 flex gap-2 items-center justify-center">
@@ -1032,11 +1008,11 @@ export default function Register() {
             loading={overlay.loading}
           />
         )}
-        <div className="absolute -left-25 -top-30 h-87.5 w-87.5 rounded-full bg-blue-500/20 blur-3xl" />
-        <div className="absolute -bottom-30 -right-25 h-87.5 w-87.5 rounded-full bg-cyan-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -left-25 -top-30 h-87.5 w-87.5 rounded-full bg-blue-500/20 blur-3xl animate-pulse" />
+        <div className="pointer-events-none absolute -bottom-30 -right-25 h-87.5 w-87.5 rounded-full bg-cyan-500/20 blur-3xl animate-pulse" />
 
         <div className="relative grid w-full max-w-6xl gap-5 rounded-[36px] border border-white/15 bg-white/8 p-5 shadow-2xl backdrop-blur-2xl lg:grid-cols-3">
-          <section className="rounded-[28px] border border-white/12 bg-white/8 p-6 shadow-inner">
+          <section className="relative z-10 rounded-[28px] border border-white/12 bg-white/8 p-6 shadow-inner">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-slate-950/70 text-blue-200">
               <BadgeCheck size={30} />
             </div>
@@ -1051,22 +1027,20 @@ export default function Register() {
               {[
                 ["1", "Employee details", false],
                 ["2", "Email verification", true],
-                ["3", "Face enrollment", false],
+                ["3", "Face or PIN setup", false],
               ].map(([number, label, active]) => (
                 <div
                   key={String(label)}
-                  className={`flex items-center gap-3 rounded-2xl border p-3 text-sm ${
-                    active
+                  className={`flex items-center gap-3 rounded-2xl border p-3 text-sm ${active
                       ? "border-blue-400/40 bg-blue-500/15 text-blue-200"
                       : "border-slate-700 bg-slate-950/50 text-slate-400"
-                  }`}
+                    }`}
                 >
                   <span
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                      active
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${active
                         ? "bg-linear-to-r from-blue-600 to-cyan-500 text-white"
                         : "bg-slate-800 text-slate-400"
-                    }`}
+                      }`}
                   >
                     {number}
                   </span>
@@ -1099,7 +1073,7 @@ export default function Register() {
 
             {otpVerified && (
               <div className="bg-green-500/10 border border-green-500/30 text-green-300 p-4 rounded-2xl mb-5 text-center text-sm">
-                ✅ Verified! Opening camera...
+                ✅ Verified! Choose your attendance method...
               </div>
             )}
 
@@ -1224,10 +1198,198 @@ export default function Register() {
   }
 
   // ════════════════════════════════════════════════════════════════════════════
+  // STEP 3A — CHOOSE VERIFICATION METHOD (FACE SCAN OR CREATE PIN)
+  // ════════════════════════════════════════════════════════════════════════════
+  if (step === "method") {
+    return (
+      <div className="min-h-screen bg-transparent flex items-center justify-center p-6 relative overflow-hidden">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-blue-500/20 blur-3xl animate-pulse" />
+        <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-cyan-500/20 blur-3xl animate-pulse" />
+
+        <div className="relative w-full max-w-4xl rounded-[36px] border border-white/15 bg-white/8 p-6 sm:p-8 shadow-2xl backdrop-blur-2xl">
+          <div className="text-center mb-8">
+            <span className="inline-block rounded-full border border-cyan-400/30 bg-cyan-500/10 px-4 py-1 text-xs font-semibold uppercase tracking-widest text-cyan-300">
+              Step 3 of 3
+            </span>
+            <h1 className="mt-3 text-3xl sm:text-4xl font-bold text-white">
+              Choose Attendance Method
+            </h1>
+            <p className="mt-2 text-sm text-slate-400">
+              Select how you want to verify your daily attendance
+            </p>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setStep("face");
+              }}
+              className="group flex flex-col items-center text-center rounded-[28px] border border-cyan-400/30 bg-linear-to-br from-cyan-500/15 to-blue-600/10 p-7 hover:border-cyan-300 cursor-pointer"
+            >
+              <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-linear-to-br from-cyan-500 to-blue-600 text-white shadow-xl shadow-cyan-500/25">
+                <ScanFace size={38} />
+              </div>
+              <h2 className="mt-5 text-xl font-bold text-white">
+                Face Scan Enrollment
+              </h2>
+              <p className="mt-2 text-sm text-slate-400">
+                Use your camera to register your face for contactless biometric check-in.
+              </p>
+              <span className="mt-5 inline-flex items-center gap-2 rounded-xl bg-cyan-500/20 px-4 py-2 text-xs font-semibold text-cyan-200">
+                Choose Face Scan →
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setStep("pin");
+              }}
+              className="group flex flex-col items-center text-center rounded-[28px] border border-violet-400/30 bg-linear-to-br from-violet-500/15 to-indigo-600/10 p-7 hover:border-violet-300 cursor-pointer"
+            >
+              <div className="flex h-20 w-20 items-center justify-center rounded-3xl bg-linear-to-br from-violet-500 to-indigo-600 text-white shadow-xl shadow-violet-500/25">
+                <KeyRound size={36} />
+              </div>
+              <h2 className="mt-5 text-xl font-bold text-white">
+                Create Attendance PIN
+              </h2>
+              <p className="mt-2 text-sm text-slate-400">
+                Set a personal 4–6 digit PIN to verify your attendance without a camera.
+              </p>
+              <span className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-500/20 px-4 py-2 text-xs font-semibold text-violet-200">
+                Create PIN →
+              </span>
+            </button>
+          </div>
+
+          <div className="mt-6 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setStep("otp");
+              }}
+              className="text-sm text-slate-400 hover:text-white transition cursor-pointer"
+            >
+              ← Back to OTP verification
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ════════════════════════════════════════════════════════════════════════════
+  // STEP 3B — CREATE ATTENDANCE PIN
+  // ════════════════════════════════════════════════════════════════════════════
+  if (step === "pin") {
+    return (
+      <div className="min-h-screen bg-transparent flex items-center justify-center p-6 relative overflow-hidden">
+        {overlay && (
+          <MessageOverlay
+            title={overlay.title}
+            message={overlay.message}
+            tone={overlay.tone}
+            loading={overlay.loading}
+          />
+        )}
+        <div className="pointer-events-none absolute -left-24 -top-24 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl animate-pulse" />
+        <div className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-blue-500/20 blur-3xl animate-pulse" />
+
+        <div className="relative w-full max-w-lg rounded-[36px] border border-white/15 bg-white/8 p-8 shadow-2xl backdrop-blur-2xl">
+          <div className="text-center mb-6">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br from-violet-500 to-indigo-600 text-white shadow-xl shadow-violet-500/25">
+              <KeyRound size={30} />
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-bold text-white">
+              Create Attendance PIN
+            </h1>
+            <p className="mt-2 text-sm text-slate-400">
+              Choose a 4 to 6 digit numeric PIN for{" "}
+              <span className="text-violet-300 font-semibold">{formData.email}</span>
+            </p>
+          </div>
+
+          {error && (
+            <div className="mb-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-center text-sm text-red-300">
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-4">
+            <div>
+              <label className="mb-2 block text-sm text-slate-300">
+                Attendance PIN (4–6 digits)
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="Enter 4–6 digit PIN"
+                value={attendancePin}
+                onChange={(e) => {
+                  setAttendancePin(e.target.value.replace(/\D/g, ""));
+                  setError("");
+                }}
+                className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 p-4 text-center text-xl tracking-[0.4em] font-mono text-white outline-none focus:border-violet-500"
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm text-slate-300">
+                Confirm PIN
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                placeholder="Re-enter PIN"
+                value={confirmPin}
+                onChange={(e) => {
+                  setConfirmPin(e.target.value.replace(/\D/g, ""));
+                  setError("");
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleRegisterSubmit("pin");
+                  }
+                }}
+                className="w-full rounded-2xl border border-slate-700 bg-slate-900/70 p-4 text-center text-xl tracking-[0.4em] font-mono text-white outline-none focus:border-violet-500"
+              />
+            </div>
+
+            <Button
+              text={loading ? "Registering..." : "Complete Registration →"}
+              onClick={() => void handleRegisterSubmit("pin")}
+              disabled={loading}
+              className="w-full bg-linear-to-r from-violet-600 to-indigo-500 p-4 rounded-2xl text-white font-bold cursor-pointer disabled:opacity-50"
+            />
+
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                setStep("method");
+              }}
+              className="w-full text-center text-sm text-slate-400 hover:text-white transition cursor-pointer"
+            >
+              ← Choose another method
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ════════════════════════════════════════════════════════════════════════════
   // STEP 3 — FACE CAPTURE
   // ════════════════════════════════════════════════════════════════════════════
   return (
-    <div className="min-h-screen bg-black flex flex-col items-center justify-center p-5">
+    <div className="min-h-screen bg-slate-950/40 flex flex-col items-center justify-center p-5">
       {overlay && (
         <MessageOverlay
           title={overlay.title}
@@ -1252,15 +1414,14 @@ export default function Register() {
       </div>
 
       <div
-        className={`relative w-full max-w-xl aspect-video rounded-4xl overflow-hidden ring-4 shadow-lg transition-all ${
-          borderStatus === "success"
+        className={`relative w-full max-w-xl aspect-video rounded-4xl overflow-hidden ring-4 shadow-lg transition-all ${borderStatus === "success"
             ? "ring-green-500 shadow-green-500/40"
             : borderStatus === "error"
               ? "ring-red-500 shadow-red-500/40"
               : borderStatus === "scanning"
                 ? "ring-yellow-400 shadow-yellow-400/30"
                 : "ring-white/30"
-        }`}
+          }`}
       >
         {!capturedImage ? (
           <Webcam
@@ -1307,24 +1468,23 @@ export default function Register() {
       </div>
 
       <p
-        className={`mt-4 text-lg font-medium ${
-          borderStatus === "success"
+        className={`mt-4 text-lg font-medium ${borderStatus === "success"
             ? "text-green-400"
             : borderStatus === "error"
               ? "text-red-400"
               : borderStatus === "scanning"
                 ? "text-yellow-300"
                 : "text-white"
-        }`}
+          }`}
       >
         {message}
       </p>
 
       {borderStatus === "success" ? (
         <button
-          onClick={handleRegisterSubmit}
+          onClick={() => void handleRegisterSubmit("face")}
           disabled={loading}
-          className="mt-6 px-8 py-3 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold disabled:opacity-50 transition"
+          className="mt-6 px-8 py-3 bg-green-600 hover:bg-green-700 text-white rounded-2xl font-bold disabled:opacity-50 transition cursor-pointer"
         >
           {loading ? "Registering..." : "Complete Registration →"}
         </button>
@@ -1360,11 +1520,11 @@ export default function Register() {
           setCapturedImage(null);
           setBorderStatus("idle");
           setMessage("Position your face in the oval");
-          setStep("otp");
+          setStep("method");
         }}
-        className="mt-4 text-gray-400 hover:text-white text-sm transition"
+        className="mt-4 text-gray-400 hover:text-white text-sm transition cursor-pointer"
       >
-        ← Back
+        ← Back to method selection
       </button>
 
       {error && (

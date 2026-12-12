@@ -4,6 +4,12 @@ html {
   scroll-behavior: smooth;
 }
 
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #020617 0%, #0f172a 50%, #111827 100%);
+  color: #f8fafc;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -16,6 +22,11 @@ textarea {
   transition-property: color, background-color, border-color, opacity, transform, box-shadow;
   transition-duration: 180ms;
   transition-timing-function: ease;
+}
+
+button:not(:disabled),
+[role="button"] {
+  cursor: pointer;
 }
 
 .pro-chat-scroll {
@@ -42,4 +53,3 @@ textarea {
 .pro-chat-scroll::-webkit-scrollbar-thumb:hover {
   background: #64748b;
 }
-

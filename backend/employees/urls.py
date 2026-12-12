@@ -3,6 +3,7 @@ from . import extras_views
 from .views import (
     register_employee,
     login_employee,
+    set_attendance_pin,
     admin_login,
     send_otp,
     reset_password,
@@ -38,6 +39,7 @@ from .views import (
 urlpatterns = [
     path("register/", register_employee, name="register"),
     path("login/", login_employee, name="login"),
+    path("set-pin/", set_attendance_pin, name="set-pin"),
     path("admin-login/", admin_login, name="admin-login"),
     path("send-otp/", send_otp, name="send-otp"),
     path("reset-password/", reset_password, name="reset-password"),

@@ -4,13 +4,29 @@ import { useNavigate } from "react-router-dom";
 import API from "../services/api";
 import Button from "../components/Button";
 import AdminSidebar from "../components/AdminSidebar";
+import StylishDatePicker from "../components/StylishDatePicker";
 import axios from "axios";
 import {
+  BriefcaseBusiness,
+  Building2,
+  CalendarDays,
   ChartNoAxesCombined,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Clock3,
   Download,
+  Eye,
+  FileText,
   IdCardLanyard,
+  Mail,
+  MapPin,
   Menu,
+  Search,
   User,
+  Users,
+  X,
+  XCircle,
 } from "lucide-react";
 
 interface SheetRecord {
@@ -141,6 +157,7 @@ export default function AdminAttendanceSheet() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [viewReason, setViewReason] = useState<string | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<SheetRecord | null>(null);
 
   // ── Leave requests state ───────────────────────────────────────────────
   const [leaveRecords, setLeaveRecords] = useState<LeaveRequest[]>([]);
@@ -323,17 +340,61 @@ export default function AdminAttendanceSheet() {
     window.history.pushState(null, "", "/");
   };
 
-  const exportCsv = useCallback(() => {
-    const baseUrl = API.defaults.baseURL || "http://localhost:8000/api";
-    window.open(
-      `${baseUrl}/attendance/export-csv/?date=${selectedDate}`,
-      "_blank",
-      "noopener,noreferrer",
-    );
-  }, [selectedDate]);
+  const exportCsv = useCallback(async () => {
+    try {
+      const res = await API.get("/attendance/export-csv/", {
+        params: { date: selectedDate },
+        responseType: "blob",
+      });
+      const blob = new Blob([res.data], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const disposition = res.headers?.["content-disposition"] as
+        | string
+        | undefined;
+      const match = disposition?.match(/filename="?([^"]+)"?/i);
+      link.href = url;
+      link.setAttribute(
+        "download",
+        match?.[1] || `attendance_${selectedDate}.csv`,
+      );
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      showToast(`CSV exported for ${selectedDate}`, true);
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.data instanceof Blob) {
+        try {
+          const text = await err.response.data.text();
+          const parsed = JSON.parse(text);
+          showToast(parsed.error || parsed.detail || "Failed to export CSV", false);
+          return;
+        } catch {
+          // ignore blob parse error
+        }
+      }
+      showToast("Failed to export CSV", false);
+    }
+  }, [selectedDate, showToast]);
 
   const sidebarItems = useMemo(
     () => [
+      {
+        icon: <ClipboardList size={18} />,
+        label: "Attendance Sheet",
+        onClick: () => setActiveTab("attendance"),
+        active: activeTab === "attendance",
+        tone: "bg-cyan-600/90 hover:bg-cyan-600",
+      },
+      {
+        icon: <CalendarDays size={18} />,
+        label: "Leave Requests",
+        onClick: () => setActiveTab("leaves"),
+        active: activeTab === "leaves",
+        badge: pendingCount,
+        tone: "bg-purple-600/90 hover:bg-purple-600",
+      },
       {
         icon: <User size={18} />,
         label: "Profile",
@@ -359,12 +420,12 @@ export default function AdminAttendanceSheet() {
         tone: "bg-blue-600/90 hover:bg-blue-600",
       },
     ],
-    [navigate, exportCsv],
+    [navigate, exportCsv, activeTab, pendingCount],
   );
 
   return (
     <>
-      <div className="min-h-screen bg-linear-to-br from-[#020617] via-[#0f172a] to-[#111827] px-3 py-5 pb-24 sm:px-5 lg:px-8 lg:pb-8">
+      <div className="min-h-screen bg-transparent px-3 py-5 pb-24 sm:px-5 lg:px-8 lg:pb-8">
         {/* TOAST */}
         {toast && (
           <div
@@ -390,75 +451,47 @@ export default function AdminAttendanceSheet() {
         <div className="mx-auto max-w-[1600px] transition-all duration-500 ease-out lg:ml-[88px]">
           <div>
             {/* HEADER */}
-            <div className="mb-4 flex flex-col gap-4 rounded-3xl border border-white/10 bg-white/5 px-4 py-5 shadow-2xl backdrop-blur-xl sm:px-6 md:flex-row md:items-center md:justify-between">
-              <div className="flex items-center gap-3">
+            <div className="relative z-20 mb-5 flex flex-col gap-4 rounded-4xl border border-white/15 bg-linear-to-r from-white/8 via-white/5 to-indigo-500/10 px-5 py-5 shadow-2xl backdrop-blur-2xl sm:px-6 md:flex-row md:items-center md:justify-between">
+              <div className="flex items-center gap-3.5">
                 <button
                   type="button"
                   onClick={() => setShowMenu(true)}
-                  className="rounded-xl border border-white/10 bg-white/10 p-2.5 text-white transition hover:bg-white/15 lg:hidden"
+                  className="rounded-xl border border-white/15 bg-white/10 p-2.5 text-white transition hover:bg-white/15 lg:hidden cursor-pointer"
                   aria-label="Open menu"
                 >
                   <Menu size={22} />
                 </button>
                 <div>
-                  <h1 className="text-2xl font-bold text-white sm:text-3xl">
+                  <span className="inline-block rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-indigo-300">
+                    Admin Console
+                  </span>
+                  <h1 className="mt-1 text-2xl font-bold text-white sm:text-3xl">
                     Admin Dashboard
                   </h1>
-                  <p className="mt-0.5 text-sm text-slate-400">
-                    Manage attendance and leave requests
+                  <p className="mt-0.5 text-xs sm:text-sm text-slate-400">
+                    Manage daily attendance and employee leave requests
                   </p>
                 </div>
               </div>
               <div className="flex justify-center md:justify-end">
                 {activeTab === "attendance" && (
-                  <input
-                    type="date"
-                    value={selectedDate}
-                    max={today}
-                    onChange={(e) =>
-                      setSelectedDate(
-                        e.target.value > today ? today : e.target.value,
-                      )
-                    }
-                    className="w-full max-w-xs rounded-xl border border-slate-700 bg-slate-800 p-3 text-white outline-none transition focus:border-blue-500 sm:w-auto"
-                  />
+                  <div className="w-full sm:w-56">
+                    <StylishDatePicker
+                      value={selectedDate}
+                      max={today}
+                      onChange={(date) =>
+                        setSelectedDate(date > today ? today : date)
+                      }
+                    />
+                  </div>
                 )}
               </div>
-            </div>
-
-            {/* TABS */}
-            <div className="mb-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-              <button
-                onClick={() => setActiveTab("attendance")}
-                className={`w-full rounded-xl px-5 py-2.5 text-sm font-semibold transition sm:w-auto ${
-                  activeTab === "attendance"
-                  ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20"
-                  : "border border-slate-700 bg-slate-800 text-slate-400 hover:text-white"
-                  }`}
-              >
-                📋 Attendance Sheet
-              </button>
-              <button
-                onClick={() => setActiveTab("leaves")}
-                className={`relative w-full rounded-xl px-5 py-2.5 text-sm font-semibold transition sm:w-auto ${
-                  activeTab === "leaves"
-                  ? "bg-purple-600 text-white shadow-lg shadow-purple-600/20"
-                  : "border border-slate-700 bg-slate-800 text-slate-400 hover:text-white"
-                  }`}
-              >
-                🏖️ Leave Requests
-                {pendingCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
-                    {pendingCount > 9 ? "9+" : pendingCount}
-                  </span>
-                )}
-              </button>
             </div>
 
             {activeTab === "attendance" && (
               <>
                 {error && (
-                  <div className="bg-red-500/20 border border-red-500 text-red-300 p-4 rounded-xl mb-5">
+                  <div className="bg-rose-500/15 border border-rose-500/35 text-rose-300 p-4 rounded-2xl mb-5 text-sm">
                     {error}
                   </div>
                 )}
@@ -468,43 +501,61 @@ export default function AdminAttendanceSheet() {
                   {[
                     {
                       filter: "all",
-                      label: "Total",
+                      label: "Total Employees",
                       value: sheet?.total_employees ?? 0,
-                      color: "border-slate-700",
-                      text: "text-slate-300",
+                      cardBg: "from-white/8 via-white/5 to-slate-900/60 border-white/15",
+                      activeRing: "ring-2 ring-cyan-400/50 border-cyan-400/50",
+                      iconBg: "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-400/30",
+                      text: "text-cyan-300",
+                      icon: <Users size={20} />,
                     },
                     {
                       filter: "present",
                       label: "Present",
                       value: sheet?.present_count ?? 0,
-                      color: "border-green-500/30",
-                      text: "text-green-400",
+                      cardBg: "from-emerald-500/15 via-green-500/10 to-slate-900/60 border-emerald-400/25",
+                      activeRing: "ring-2 ring-emerald-400/60 border-emerald-400",
+                      iconBg: "bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/30",
+                      text: "text-emerald-300",
+                      icon: <CheckCircle2 size={20} />,
                     },
                     {
                       filter: "absent",
                       label: "Absent",
                       value: sheet?.absent_count ?? 0,
-                      color: "border-red-500/30",
-                      text: "text-red-400",
+                      cardBg: "from-rose-500/15 via-red-500/10 to-slate-900/60 border-rose-400/25",
+                      activeRing: "ring-2 ring-rose-400/60 border-rose-400",
+                      iconBg: "bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/30",
+                      text: "text-rose-300",
+                      icon: <XCircle size={20} />,
                     },
                     {
                       filter: "half_day",
                       label: "Half Day",
                       value: sheet?.half_day_count ?? 0,
-                      color: "border-orange-500/30",
-                      text: "text-orange-400",
+                      cardBg: "from-amber-500/15 via-orange-500/10 to-slate-900/60 border-amber-400/25",
+                      activeRing: "ring-2 ring-amber-400/60 border-amber-400",
+                      iconBg: "bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/30",
+                      text: "text-amber-300",
+                      icon: <Clock3 size={20} />,
                     },
-                  ].map(({ filter, label, value, color, text }) => (
+                  ].map(({ filter, label, value, cardBg, activeRing, iconBg, text, icon }) => (
                     <button
                       key={filter}
+                      type="button"
                       onClick={() => setStatusFilter(filter as StatusFilter)}
-                      className={`text-left bg-slate-800 border p-5 rounded-2xl transition hover:scale-[1.02] cursor-pointer ${statusFilter === filter
-                        ? color.replace("/30", "")
-                        : color
+                      className={`text-left bg-linear-to-br border p-5 rounded-3xl shadow-xl backdrop-blur-xl transition-all duration-200 hover:-translate-y-0.5 cursor-pointer ${cardBg} ${statusFilter === filter ? activeRing : ""
                         }`}
                     >
-                      <p className={`text-sm ${text}`}>{label}</p>
-                      <p className="text-3xl text-white font-bold mt-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={`text-[11px] font-semibold uppercase tracking-wider ${text}`}>
+                          {label}
+                        </p>
+                        <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${iconBg}`}>
+                          {icon}
+                        </div>
+                      </div>
+                      <p className="text-3xl text-white font-bold font-mono mt-3">
                         {value}
                       </p>
                     </button>
@@ -512,50 +563,63 @@ export default function AdminAttendanceSheet() {
                 </div>
 
                 {/* Table */}
-                <div className="bg-slate-800 border border-slate-700 rounded-3xl overflow-hidden">
-                  <div className="p-5 border-b border-slate-700 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                    <h2 className="text-xl text-white text-center font-bold">
-                      {sheet?.sheet_name || "Attendance Sheet"}
-                    </h2>
-                    <input
-                      type="search"
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      placeholder="Search employee, ID, department..."
-                      className="w-full md:w-96 p-3 rounded-xl bg-slate-700 text-white border border-slate-600 focus:border-blue-500 outline-none"
-                    />
+                <div className="bg-linear-to-br from-white/8 via-white/5 to-slate-900/60 border border-white/15 rounded-4xl shadow-2xl backdrop-blur-2xl overflow-hidden">
+                  <div className="p-6 border-b border-white/10 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+                    <div> 
+                      <h2 className="text-xl sm:text-2xl text-white font-bold mt-1">
+                        {sheet?.sheet_name || "Attendance Sheet"}
+                      </h2>
+                    </div>
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full md:w-auto">
+                      <div className="relative w-full sm:w-80">
+                        <Search
+                          size={17}
+                          className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+                        <input
+                          type="search"
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          placeholder="Search employee, ID, department..."
+                          className="w-full py-3 pl-11 pr-4 rounded-2xl bg-slate-950/75 text-sm text-white border border-white/15 focus:border-cyan-400 outline-none placeholder:text-slate-500"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={exportCsv}
+                        className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-linear-to-r from-emerald-600/80 to-teal-500/80 px-4 py-3 text-xs font-bold text-white shadow-lg shadow-emerald-500/20 transition hover:from-emerald-500 hover:to-teal-400 cursor-pointer shrink-0"
+                      >
+                        <Download size={16} />
+                        <span>Download CSV</span>
+                      </button>
+                    </div>
                   </div>
 
                   {loading ? (
-                    <div className="p-8 text-center text-slate-300">
-                      Loading sheet...
+                    <div className="p-12 text-center">
+                      <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-cyan-400/20 border-t-cyan-400" />
+                      <p className="mt-3 text-sm text-slate-400">Loading attendance sheet...</p>
+                    </div>
+                  ) : filteredRecords.length === 0 ? (
+                    <div className="p-14 text-center">
+                      <Users size={38} className="mx-auto text-slate-600 mb-3" />
+                      <p className="text-base font-semibold text-slate-300">No records found</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Try adjusting your search or status filter.
+                      </p>
                     </div>
                   ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-white">
-                        <thead className="bg-slate-700/50 border-b border-slate-700 text-xs text-slate-400 uppercase tracking-wider text-center">
-                          <tr>
-                            <th className="px-5 py-4">Photo</th>
-                            <th className="px-5 py-4">Employee</th>
-                            <th className="px-5 py-4">ID</th>
-                            <th className="px-5 py-4">Department</th>
-                            <th className="px-5 py-4">Check In</th>
-                            <th className="px-5 py-4">Check Out</th>
-                            <th className="px-5 py-4">Duration</th>
-                            <th className="px-5 py-4">Status</th>
-                            <th className="px-5 py-4">Location</th>
-                            <th className="px-5 py-4">Reason</th>
-                            <th className="px-5 py-4">CV</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredRecords.map((record) => (
-                            <tr
-                              key={record.employee_id}
-                              className="border-b border-slate-700 hover:bg-slate-700/40 transition text-center"
-                            >
-                              <td className="px-5 py-4">
-                                <div className="mx-auto h-12 w-12 overflow-hidden rounded-full border border-white/10 bg-slate-700">
+                    <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3">
+                      {filteredRecords.map((record) => (
+                        <div
+                          key={record.employee_id}
+                          className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/15 bg-slate-950/65 p-5 shadow-xl transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/40"
+                        >
+                          <div>
+                            {/* Top: Photo + Name + Status */}
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex items-center gap-3.5 min-w-0">
+                                <div className="h-13 w-13 shrink-0 overflow-hidden rounded-2xl border border-cyan-400/30 bg-slate-800 shadow-lg">
                                   {record.profile_img ? (
                                     <img
                                       src={getMediaUrl(record.profile_img)}
@@ -563,115 +627,139 @@ export default function AdminAttendanceSheet() {
                                       className="h-full w-full object-cover"
                                     />
                                   ) : (
-                                    <div className="flex h-full w-full items-center justify-center bg-blue-600 font-bold text-white">
+                                    <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-blue-500 to-cyan-400 text-lg font-bold text-white">
                                       {record.employee_name?.charAt(0)}
                                     </div>
                                   )}
                                 </div>
-                              </td>
-                              <td className="px-5 py-4 text-left">
-                                <p className="font-medium">
-                                  {record.employee_name}
-                                </p>
-                                <p className="text-xs text-slate-400">
-                                  {record.email}
-                                </p>
-                              </td>
-                              <td className="px-5 py-4 text-sm text-slate-300 ">
-                                {record.employee_id}
-                              </td>
-                              <td className="px-5 py-4 text-slate-300">
-                                <p className="text-sm">{record.department}</p>
-                                <p className="text-xs text-slate-500">
-                                  {record.designation}
-                                </p>
-                              </td>
-                              <td className="px-5 py-4 font-mono text-sm text-green-300">
-                                {record.check_in}
-                              </td>
-                              <td className="px-5 py-4 font-mono text-sm text-red-300">
-                                {record.check_out}
-                              </td>
-                              <td className="px-5 py-4 text-slate-300">
-                                {record.duration}
-                              </td>
-                              <td className="px-5 py-4">
+                                <div className="min-w-0">
+                                  <h3 className="truncate text-base font-bold text-white">
+                                    {record.employee_name}
+                                  </h3>
+                                  <p className="truncate text-xs text-slate-400">
+                                    {record.email}
+                                  </p>
+                                  <span className="mt-1 inline-block rounded-lg border border-white/10 bg-white/5 px-2 py-0.5 font-mono text-[11px] text-cyan-300">
+                                    {record.employee_id}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-col items-end shrink-0">
                                 <span
-                                  className={`px-3 py-1 rounded-full text-sm font-medium flex ${statusClass(record.status)}`}
+                                  className={`rounded-full border border-white/10 px-3 py-1 text-xs font-semibold ${statusClass(record.status)}`}
                                 >
                                   {statusLabel(record.status)}
                                 </span>
                                 {record.minutes_late > 0 && (
-                                  <p className="text-xs text-yellow-400 mt-1">
+                                  <span className="mt-1 text-[11px] font-semibold text-amber-300">
                                     {record.minutes_late}m late
-                                  </p>
-                                )}
-                              </td>
-                              <td className="px-5 py-4">
-                                {record.location_maps_url ? (
-                                  <a
-                                    href={record.location_maps_url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-xs font-semibold text-cyan-300 hover:text-cyan-200"
-                                  >
-                                    {statusLabel(
-                                      record.location_status || "captured",
-                                    )}
-                                    {record.location_distance_meters
-                                      ? ` · ${Math.round(record.location_distance_meters)}m`
-                                      : ""}
-                                  </a>
-                                ) : (
-                                  <span className="text-xs text-slate-500">
-                                    {statusLabel(
-                                      record.location_status || "not captured",
-                                    )}
                                   </span>
                                 )}
-                              </td>
-                              <td className="px-5 py-4">
-                                {record.reason && record.reason !== "--" ? (
-                                  <button
-                                    onClick={() => setViewReason(record.reason)}
-                                    className="text-slate-400 max-w-35 truncate block hover:text-blue-400 underline underline-offset-2 transition cursor-pointer text-sm"
-                                  >
-                                    {record.reason}
-                                  </button>
-                                ) : (
-                                  <span className="text-slate-600">--</span>
-                                )}
-                              </td>
-                              <td className="px-5 py-4">
-                                {record.cv_file ? (
-                                  <a
-                                    href={getMediaUrl(record.cv_file)}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-xs font-semibold text-blue-400 hover:text-blue-300"
-                                  >
-                                    View CV
-                                  </a>
-                                ) : (
-                                  <span className="text-slate-600 text-xs">
-                                    --
-                                  </span>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                          {filteredRecords.length === 0 && (
-                            <tr>
-                              <td
-                                colSpan={12}
-                                className="px-5 py-8 text-center text-slate-400"
-                              >
-                                No records found
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
+                              </div>
+                            </div>
+
+                            {/* Department & Role */}
+                            <div className="mt-4 flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs text-slate-300">
+                              <Building2 size={14} className="shrink-0 text-cyan-300" />
+                              <span className="font-semibold text-white">
+                                {record.department || "--"}
+                              </span>
+                              <span className="text-slate-500">·</span>
+                              <span className="truncate text-slate-400">
+                                {record.designation || "--"}
+                              </span>
+                            </div>
+
+                            {/* Check In / Check Out / Duration */}
+                            <div className="mt-3 grid grid-cols-3 gap-2">
+                              <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-2.5 text-center">
+                                <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/80">
+                                  Check In
+                                </p>
+                                <p className="mt-1 font-mono text-xs font-bold text-emerald-300">
+                                  {record.check_in}
+                                </p>
+                              </div>
+                              <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-2.5 text-center">
+                                <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-300/80">
+                                  Check Out
+                                </p>
+                                <p className="mt-1 font-mono text-xs font-bold text-rose-300">
+                                  {record.check_out}
+                                </p>
+                              </div>
+                              <div className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-2.5 text-center">
+                                <p className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300/80">
+                                  Duration
+                                </p>
+                                <p className="mt-1 font-mono text-xs font-bold text-cyan-200">
+                                  {record.duration}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Footer: Location, Reason, CV */}
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3 text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <MapPin size={13} className="text-slate-400 shrink-0" />
+                              {record.location_maps_url ? (
+                                <a
+                                  href={record.location_maps_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="font-semibold text-cyan-300 hover:text-cyan-200"
+                                >
+                                  {statusLabel(record.location_status || "captured")}
+                                  {record.location_distance_meters
+                                    ? ` · ${Math.round(record.location_distance_meters)}m`
+                                    : ""}
+                                </a>
+                              ) : (
+                                <span className="text-slate-500">
+                                  {statusLabel(record.location_status || "not captured")}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              {record.reason && record.reason !== "--" && (
+                                <button
+                                  type="button"
+                                  onClick={() => setViewReason(record.reason)}
+                                  className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] font-medium text-slate-300 hover:border-cyan-400/40 hover:text-cyan-300 transition cursor-pointer"
+                                >
+                                  Reason
+                                </button>
+                              )}
+                              {record.cv_file && (
+                                <a
+                                  href={getMediaUrl(record.cv_file)}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-xl border border-blue-400/25 bg-blue-500/15 px-2.5 py-1 text-[11px] font-semibold text-blue-300 hover:bg-blue-500/25 transition"
+                                >
+                                  <FileText size={12} />
+                                  <span>View CV</span>
+                                </a>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Centered View Full Details Button */}
+                          <div className="mt-3 flex justify-center">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedRecord(record)}
+                              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-cyan-400/30 bg-linear-to-r from-blue-600/25 to-cyan-500/20 px-5 py-2 text-xs font-semibold text-cyan-200 transition hover:border-cyan-400/60 hover:from-blue-600/40 hover:to-cyan-500/35 hover:text-white cursor-pointer"
+                            >
+                              <Eye size={14} />
+                              <span>View Full Details</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
@@ -682,228 +770,449 @@ export default function AdminAttendanceSheet() {
             LEAVE REQUESTS TAB
         ════════════════════════════════════════════════════════════════ */}
             {activeTab === "leaves" && (
-              <>
-                {/* Leave filter tabs */}
-                <div className="flex  gap-2 mb-5">
-                  {(
-                    [
-                      "leave_pending",
-                      "leave_approved",
-                      "leave_rejected",
-                      "all",
-                    ] as const
-                  ).map((f) => {
-                    const labels: Record<string, string> = {
-                      leave_pending: "⏳ Pending",
-                      leave_approved: "✅ Approved",
-                      leave_rejected: "❌ Rejected",
-                      all: "📋 All",
-                    };
-                    const active = leaveFilter === f;
-                    return (
-                      <button
-                        key={f}
-                        onClick={() => setLeaveFilter(f)}
-                        className={`px-4 py-2 rounded-xl text-sm font-semibold transition cursor-pointer ${active
-                          ? f === "leave_pending"
-                            ? "bg-yellow-500 text-slate-900"
-                            : f === "leave_approved"
-                              ? "bg-green-600 text-white"
-                              : f === "leave_rejected"
-                                ? "bg-red-600 text-white"
-                                : "bg-slate-600 text-white"
-                          : "bg-slate-800 text-slate-400 border border-slate-700 hover:text-white"
-                          }`}
-                      >
-                        {labels[f]}
-                        {f === "leave_pending" && pendingCount > 0 && (
-                          <span className="ml-1.5 bg-red-500 text-white text-xs font-bold rounded-full px-1.5 py-0.5">
-                            {pendingCount}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+              <div className="space-y-6">
+                {/* Leave Controls Bar */}
+                <div className="rounded-4xl border border-white/15 bg-linear-to-r from-white/8 via-white/5 to-purple-500/10 p-5 shadow-2xl backdrop-blur-2xl">
+                  <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(
+                        [
+                          {
+                            key: "leave_pending",
+                            label: "Pending",
+                            icon: <Clock3 size={15} />,
+                            activeClass:
+                              "border-amber-400/50 bg-linear-to-r from-amber-500/25 to-yellow-500/20 text-amber-200 shadow-lg shadow-amber-500/10",
+                          },
+                          {
+                            key: "leave_approved",
+                            label: "Approved",
+                            icon: <CheckCircle2 size={15} />,
+                            activeClass:
+                              "border-emerald-400/50 bg-linear-to-r from-emerald-500/25 to-teal-500/20 text-emerald-200 shadow-lg shadow-emerald-500/10",
+                          },
+                          {
+                            key: "leave_rejected",
+                            label: "Rejected",
+                            icon: <XCircle size={15} />,
+                            activeClass:
+                              "border-rose-400/50 bg-linear-to-r from-rose-500/25 to-pink-500/20 text-rose-200 shadow-lg shadow-rose-500/10",
+                          },
+                          {
+                            key: "all",
+                            label: "All Requests",
+                            icon: <ClipboardList size={15} />,
+                            activeClass:
+                              "border-purple-400/50 bg-linear-to-r from-violet-500/25 to-purple-500/20 text-purple-200 shadow-lg shadow-purple-500/10",
+                          },
+                        ] as const
+                      ).map(({ key, label, icon, activeClass }) => {
+                        const active = leaveFilter === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setLeaveFilter(key)}
+                            className={`flex items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                              active
+                                ? activeClass
+                                : "border-white/10 bg-slate-950/60 text-slate-400 hover:border-white/25 hover:text-white"
+                            }`}
+                          >
+                            {icon}
+                            <span>{label}</span>
+                            {key === "leave_pending" && pendingCount > 0 && (
+                              <span className="ml-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-bold text-white shadow">
+                                {pendingCount > 9 ? "9+" : pendingCount}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
 
-                {/* Search */}
-                <div className="mb-5">
-                  <input
-                    type="search"
-                    value={leaveSearch}
-                    onChange={(e) => setLeaveSearch(e.target.value)}
-                    placeholder="Search by name, ID, department, date..."
-                    className="w-full md:w-96 p-3 rounded-xl bg-slate-800 text-white border border-slate-700 focus:border-purple-500 outline-none"
-                  />
+                    <div className="flex flex-wrap items-center gap-3">
+                      <div className="relative w-full sm:w-80">
+                        <Search
+                          size={16}
+                          className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                        />
+                        <input
+                          type="search"
+                          value={leaveSearch}
+                          onChange={(e) => setLeaveSearch(e.target.value)}
+                          placeholder="Search name, ID, department, date..."
+                          className="w-full rounded-2xl border border-white/15 bg-slate-950/75 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-400/20"
+                        />
+                      </div>
+                      <span className="rounded-2xl border border-white/10 bg-slate-950/70 px-3.5 py-2.5 font-mono text-xs font-semibold text-slate-300">
+                        {filteredLeaves.length}{" "}
+                        {filteredLeaves.length === 1 ? "request" : "requests"}
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
                 {leaveLoading ? (
-                  <div className="bg-slate-800 border border-slate-700 rounded-3xl p-12 text-center text-slate-400">
-                    Loading leave requests...
+                  <div className="rounded-4xl border border-white/15 bg-white/5 p-16 text-center backdrop-blur-xl">
+                    <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-purple-400/20 border-t-purple-400" />
+                    <p className="mt-3 text-sm text-slate-400">
+                      Loading leave requests...
+                    </p>
                   </div>
                 ) : filteredLeaves.length === 0 ? (
-                  <div className="bg-slate-800 border border-slate-700 rounded-3xl p-12 text-center">
-                    <div className="text-5xl mb-4">🏖️</div>
-                    <p className="text-slate-300 text-lg font-semibold">
+                  <div className="rounded-4xl border border-dashed border-white/15 bg-linear-to-br from-white/8 via-white/5 to-slate-900/60 p-14 text-center backdrop-blur-xl">
+                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-purple-400/25 bg-purple-500/15 text-purple-300">
+                      <CalendarDays size={26} />
+                    </div>
+                    <p className="text-lg font-semibold text-white">
                       No leave requests found
                     </p>
-                    <p className="text-slate-500 mt-1 text-sm">
+                    <p className="mt-1 text-sm text-slate-400">
                       {leaveFilter === "leave_pending"
-                        ? "No pending requests at this time"
-                        : "No records matching your filter"}
+                        ? "All pending leave requests have been reviewed"
+                        : "No records matching your current filter"}
                     </p>
                   </div>
                 ) : (
-                  <div className="bg-slate-800 border border-slate-700 rounded-3xl overflow-hidden">
-                    <div className="p-5 border-b border-slate-700 flex items-center justify-between">
-                      <h2 className="text-xl text-white font-bold">
-                        Leave Requests
-                      </h2>
-                      <span className="text-slate-400 text-sm">
-                        {filteredLeaves.length} record
-                        {filteredLeaves.length !== 1 ? "s" : ""}
-                      </span>
-                    </div>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {filteredLeaves.map((record) => {
+                      const isPending = record.status === "leave_pending";
+                      const isApproved = record.status === "leave_approved";
+                      const accentBar = isPending
+                        ? "from-amber-400 to-yellow-500"
+                        : isApproved
+                          ? "from-emerald-400 to-teal-500"
+                          : "from-rose-400 to-pink-500";
+                      const borderHover = isPending
+                        ? "hover:border-amber-400/40"
+                        : isApproved
+                          ? "hover:border-emerald-400/40"
+                          : "hover:border-rose-400/40";
 
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-white">
-                        <thead className="bg-slate-700/50 border-b border-slate-700 text-xs text-slate-400 uppercase tracking-wider text-center">
-                          <tr>
-                            <th className="px-5 py-4">Employee</th>
-                            <th className="px-5 py-4">Department</th>
-                            <th className="px-5 py-4">Leave Date</th>
-                            <th className="px-5 py-4">Type</th>
-                            <th className="px-5 py-4">Reason</th>
-                            <th className="px-5 py-4">Status</th>
-                            {leaveFilter === "leave_pending" && (
-                              <th className="px-5 py-4">Actions</th>
-                            )}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {filteredLeaves.map((record) => (
-                            <tr
-                              key={record.id}
-                              className="border-b border-slate-700 hover:bg-slate-700/40 transition text-center"
-                            >
-                              {/* Employee */}
-                              <td className="px-5 py-4">
-                                <div className="flex items-center gap-3 text-left">
-                                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-slate-700">
-                                    {record.profile_img ? (
-                                      <img
-                                        src={getMediaUrl(record.profile_img)}
-                                        alt={record.employee_name}
-                                        className="h-full w-full object-cover"
-                                      />
-                                    ) : (
-                                      <div className="flex h-full w-full items-center justify-center bg-purple-600 font-bold text-white text-sm">
-                                        {record.employee_name?.charAt(0)}
-                                      </div>
-                                    )}
-                                  </div>
-                                  <div>
-                                    <p className="font-semibold text-sm">
-                                      {record.employee_name}
-                                    </p>
-                                    <p className="text-xs text-slate-400">
-                                      {record.employee_id}
-                                    </p>
-                                  </div>
+                      return (
+                        <div
+                          key={record.id}
+                          className={`group relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/15 bg-linear-to-br from-white/10 via-white/5 to-slate-900/75 p-5 shadow-xl backdrop-blur-2xl transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl ${borderHover}`}
+                        >
+                          <div
+                            className={`absolute inset-x-0 top-0 h-0.5 bg-linear-to-r opacity-80 ${accentBar}`}
+                          />
+
+                          <div>
+                            {/* Employee header */}
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-2xl border border-white/15 bg-slate-800 shadow-lg">
+                                  {record.profile_img ? (
+                                    <img
+                                      src={getMediaUrl(record.profile_img)}
+                                      alt={record.employee_name}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-violet-600 to-indigo-600 text-base font-bold text-white">
+                                      {record.employee_name?.charAt(0)}
+                                    </div>
+                                  )}
                                 </div>
-                              </td>
+                                <div className="min-w-0">
+                                  <h3 className="truncate font-bold text-white">
+                                    {record.employee_name}
+                                  </h3>
+                                  <p className="font-mono text-xs text-cyan-300/90">
+                                    {record.employee_id}
+                                  </p>
+                                </div>
+                              </div>
 
-                              {/* Department */}
-                              <td className="px-5 py-4 text-slate-300">
-                                <p className="text-sm">
-                                  {record.department || "--"}
-                                </p>
-                                <p className="text-xs text-slate-500">
-                                  {record.designation || ""}
-                                </p>
-                              </td>
+                              <span
+                                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${statusClass(record.status)}`}
+                              >
+                                {statusLabel(record.status)}
+                              </span>
+                            </div>
 
-                              {/* Leave Date */}
-                              <td className="px-5 py-4">
-                                <span className="bg-slate-700 text-slate-200 px-3 py-1 rounded-lg font-mono text-sm">
+                            {/* Meta Grid */}
+                            <div className="mt-4 grid grid-cols-2 gap-2.5">
+                              <div className="rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2.5">
+                                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                                  Leave Date
+                                </p>
+                                <p className="mt-0.5 flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-200">
+                                  <CalendarDays size={13} className="text-purple-300" />
                                   {record.date}
-                                </span>
-                              </td>
+                                </p>
+                              </div>
 
-                              {/* Type */}
-                              <td className="px-5 py-4">
-                                <span
-                                  className={`px-3 py-1 rounded-full text-xs font-semibold capitalize ${leaveTypeBadge(record.leave_type)}`}
-                                >
-                                  {leaveTypeIcon(record.leave_type)}{" "}
-                                  {record.leave_type || "casual"}
-                                </span>
-                              </td>
-
-                              {/* Reason */}
-                              <td className="px-5 py-4 max-w-50">
-                                {record.reason && record.reason !== "--" ? (
-                                  <button
-                                    onClick={() => setViewReason(record.reason)}
-                                    className="text-slate-400 truncate block w-full hover:text-blue-400 underline underline-offset-2 transition cursor-pointer text-sm text-left"
-                                    title={record.reason}
+                              <div className="rounded-2xl border border-white/10 bg-slate-950/60 px-3 py-2.5">
+                                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                                  Leave Type
+                                </p>
+                                <p className="mt-0.5">
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${leaveTypeBadge(record.leave_type)}`}
                                   >
-                                    {record.reason}
-                                  </button>
-                                ) : (
-                                  <span className="text-slate-600">--</span>
-                                )}
-                              </td>
+                                    {leaveTypeIcon(record.leave_type)}{" "}
+                                    {record.leave_type || "casual"}
+                                  </span>
+                                </p>
+                              </div>
+                            </div>
 
-                              {/* Status badge */}
-                              <td className="px-5 py-4">
-                                <span
-                                  className={`px-3 py-3 rounded-full font-semibold ${statusClass(record.status)}`}
+                            {/* Department */}
+                            <div className="mt-2.5 flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2 text-xs text-slate-300">
+                              <Building2 size={14} className="shrink-0 text-slate-400" />
+                              <span className="truncate">
+                                {record.department || "--"}
+                                {record.designation ? ` · ${record.designation}` : ""}
+                              </span>
+                            </div>
+
+                            {/* Reason */}
+                            <div className="mt-2.5 rounded-2xl border border-white/10 bg-slate-950/45 px-3 py-2.5">
+                              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                                Reason
+                              </p>
+                              {record.reason && record.reason !== "--" ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setViewReason(record.reason)}
+                                  className="mt-1 flex w-full items-center justify-between gap-2 text-left text-xs text-slate-300 transition hover:text-cyan-300 cursor-pointer"
+                                  title={record.reason}
                                 >
-                                  {statusLabel(record.status)}
-                                </span>
-                              </td>
-
-                              {/* Actions — only for pending tab */}
-                              {leaveFilter === "leave_pending" && (
-                                <td className="px-5 py-4">
-                                  <div className="flex items-center justify-center gap-2">
-                                    <button
-                                      onClick={() =>
-                                        handleLeaveAction(record.id, "approve")
-                                      }
-                                      disabled={!!actionLoading}
-                                      className="bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
-                                    >
-                                      {actionLoading === record.id + "approve"
-                                        ? "..."
-                                        : "✅ Approve"}
-                                    </button>
-                                    <button
-                                      onClick={() =>
-                                        handleLeaveAction(record.id, "reject")
-                                      }
-                                      disabled={!!actionLoading}
-                                      className="bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer"
-                                    >
-                                      {actionLoading === record.id + "reject"
-                                        ? "..."
-                                        : "❌ Reject"}
-                                    </button>
-                                  </div>
-                                </td>
+                                  <span className="line-clamp-2">{record.reason}</span>
+                                  <Eye size={14} className="shrink-0 text-slate-400" />
+                                </button>
+                              ) : (
+                                <p className="mt-1 text-xs text-slate-500">
+                                  No reason provided
+                                </p>
                               )}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
+                            </div>
+                          </div>
+
+                          {/* Approve / Reject Actions */}
+                          {leaveFilter === "leave_pending" && (
+                            <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-white/10 pt-4">
+                              <button
+                                type="button"
+                                onClick={() => handleLeaveAction(record.id, "approve")}
+                                disabled={!!actionLoading}
+                                className="flex items-center justify-center gap-1.5 rounded-xl border border-emerald-400/30 bg-linear-to-r from-emerald-600/90 to-teal-600/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-emerald-500/15 transition hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 cursor-pointer"
+                              >
+                                <Check size={14} />
+                                <span>
+                                  {actionLoading === record.id + "approve"
+                                    ? "Approving..."
+                                    : "Approve"}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleLeaveAction(record.id, "reject")}
+                                disabled={!!actionLoading}
+                                className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-400/30 bg-linear-to-r from-rose-600/90 to-pink-600/90 px-3 py-2 text-xs font-semibold text-white shadow-lg shadow-rose-500/15 transition hover:from-rose-500 hover:to-pink-500 disabled:opacity-50 cursor-pointer"
+                              >
+                                <X size={14} />
+                                <span>
+                                  {actionLoading === record.id + "reject"
+                                    ? "Rejecting..."
+                                    : "Reject"}
+                                </span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
-              </>
+              </div>
             )}
           </div>
         </div>
+
+        {/* EMPLOYEE FULL DETAILS MODAL */}
+        {selectedRecord && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+            <div className="pro-chat-scroll relative max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-4xl border border-white/15 bg-linear-to-br from-slate-900/95 via-slate-900/90 to-cyan-950/65 p-6 sm:p-7 shadow-2xl backdrop-blur-2xl">
+              <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="h-18 w-18 shrink-0 overflow-hidden rounded-2xl border-2 border-cyan-400/40 bg-slate-800 shadow-xl shadow-cyan-500/15">
+                    {selectedRecord.profile_img ? (
+                      <img
+                        src={getMediaUrl(selectedRecord.profile_img)}
+                        alt={selectedRecord.employee_name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center bg-linear-to-br from-blue-500 to-cyan-400 text-2xl font-bold text-white">
+                        {selectedRecord.employee_name?.charAt(0)}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <span className="inline-block rounded-full border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-cyan-300">
+                      Employee Attendance Details
+                    </span>
+                    <h2 className="mt-1 truncate text-2xl font-bold text-white">
+                      {selectedRecord.employee_name}
+                    </h2>
+                    <p className="mt-0.5 truncate font-mono text-xs text-slate-400">
+                      {selectedRecord.employee_id} · {selectedRecord.date}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedRecord(null)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Time Metrics */}
+              <div className="mt-5 grid grid-cols-3 gap-3">
+                <div className="rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-3 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-300/80">
+                    Check In
+                  </p>
+                  <p className="mt-1 font-mono text-sm font-bold text-emerald-300">
+                    {selectedRecord.check_in}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-rose-400/20 bg-rose-500/10 p-3 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-rose-300/80">
+                    Check Out
+                  </p>
+                  <p className="mt-1 font-mono text-sm font-bold text-rose-300">
+                    {selectedRecord.check_out}
+                  </p>
+                </div>
+                <div className="rounded-2xl border border-cyan-400/20 bg-cyan-500/10 p-3 text-center">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-cyan-300/80">
+                    Duration
+                  </p>
+                  <p className="mt-1 font-mono text-sm font-bold text-cyan-200">
+                    {selectedRecord.duration}
+                  </p>
+                </div>
+              </div>
+
+              {/* Detail Grid */}
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/65 p-3.5">
+                  <Mail size={16} className="shrink-0 text-blue-300" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Email
+                    </p>
+                    <p className="truncate text-xs font-semibold text-white">
+                      {selectedRecord.email}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/65 p-3.5">
+                  <Building2 size={16} className="shrink-0 text-cyan-300" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Department
+                    </p>
+                    <p className="truncate text-xs font-semibold text-white">
+                      {selectedRecord.department || "--"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/65 p-3.5">
+                  <BriefcaseBusiness size={16} className="shrink-0 text-violet-300" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Job Role
+                    </p>
+                    <p className="truncate text-xs font-semibold text-white">
+                      {selectedRecord.designation || "--"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/65 p-3.5">
+                  <Clock3 size={16} className="shrink-0 text-amber-300" />
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                      Status
+                    </p>
+                    <p className="truncate text-xs font-semibold text-white">
+                      {statusLabel(selectedRecord.status)}
+                      {selectedRecord.minutes_late > 0
+                        ? ` (${selectedRecord.minutes_late}m late)`
+                        : ""}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Location & Reason */}
+              <div className="mt-3 space-y-3">
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-slate-950/65 p-3.5 text-xs">
+                  <span className="flex items-center gap-2 text-slate-400">
+                    <MapPin size={15} className="text-cyan-300" />
+                    <span>Location</span>
+                  </span>
+                  {selectedRecord.location_maps_url ? (
+                    <a
+                      href={selectedRecord.location_maps_url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-semibold text-cyan-300 hover:text-cyan-200"
+                    >
+                      {statusLabel(selectedRecord.location_status || "captured")}
+                      {selectedRecord.location_distance_meters
+                        ? ` · ${Math.round(selectedRecord.location_distance_meters)}m`
+                        : ""}
+                    </a>
+                  ) : (
+                    <span className="text-slate-400">
+                      {statusLabel(selectedRecord.location_status || "not captured")}
+                    </span>
+                  )}
+                </div>
+
+                {selectedRecord.reason && selectedRecord.reason !== "--" && (
+                  <div className="rounded-2xl border border-white/10 bg-slate-950/65 p-3.5">
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1">
+                      Reason
+                    </p>
+                    <p className="text-xs leading-relaxed text-slate-200 whitespace-pre-wrap wrap-break-words">
+                      {selectedRecord.reason}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-white/10 pt-5">
+                {selectedRecord.cv_file && (
+                  <a
+                    href={getMediaUrl(selectedRecord.cv_file)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-2 rounded-2xl border border-blue-400/30 bg-blue-500/15 px-4 py-2.5 text-sm font-semibold text-blue-300 transition hover:bg-blue-500/25"
+                  >
+                    <FileText size={16} />
+                    <span>View CV</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedRecord(null)}
+                  className="rounded-2xl bg-linear-to-r from-blue-600 to-cyan-500 px-6 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-500/20 hover:from-blue-500 hover:to-cyan-400 cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* REASON MODAL */}
         {viewReason && (

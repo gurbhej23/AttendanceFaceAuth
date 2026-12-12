@@ -4,35 +4,26 @@ import { useNavigate } from "react-router-dom";
 import Webcam from "react-webcam";
 import API from "../services/api";
 import Button from "../components/Button";
+import StylishSelect, {
+  DEPARTMENT_ROLES,
+  DEPARTMENTS,
+} from "../components/StylishSelect";
+import {
+  ArrowLeft,
+  BriefcaseBusiness,
+  Camera,
+  CheckCircle2,
+  Copy,
+  FileText,
+  LockKeyhole,
+  Mail,
+  Phone,
+  ShieldUser,
+  UserPlus,
+  UserRound,
+} from "lucide-react";
 
 type BorderStatus = "idle" | "scanning" | "success" | "error";
-
-const DEPARTMENTS = [
-  "IT",
-  "HR",
-  "Finance",
-  "Operations",
-  "Sales",
-  "Marketing",
-  "General",
-];
-const DESIGNATIONS = [
-  "Software Engineer",
-  "Frontend Developer",
-  "Backend Developer",
-  "Full Stack Developer",
-  "DevOps Engineer",
-  "QA Engineer",
-  "UI/UX Designer",
-  "Project Manager",
-  "HR Executive",
-  "Accountant",
-  "Operations Executive",
-  "Sales Executive",
-  "Intern",
-  "Team Lead",
-  "Manager",
-];
 
 interface CreatedEmployee {
   employee_id: string;
@@ -332,12 +323,17 @@ export default function AdminCreateEmployee() {
   // ── Render: credentials screen ─────────────────────────────────────────
   if (created) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-6">
-        <div className="bg-slate-800 border border-slate-700 rounded-4xl p-8 w-full max-w-md shadow-2xl text-center">
-          <div className="w-20 h-20 rounded-3xl bg-green-500/20 flex items-center justify-center text-4xl mx-auto mb-5">
-            🎉
+      <div className="min-h-screen bg-transparent flex items-center justify-center p-6">
+        <div className="relative overflow-hidden bg-linear-to-br from-slate-900/95 via-slate-900/90 to-emerald-950/65 border border-white/15 rounded-4xl p-8 w-full max-w-md shadow-2xl backdrop-blur-2xl text-center">
+          <div className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-emerald-500/20 blur-2xl" />
+
+          <div className="w-16 h-16 rounded-2xl bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/35 flex items-center justify-center mx-auto mb-4">
+            <CheckCircle2 size={32} />
           </div>
-          <h2 className="text-2xl text-white font-bold mb-1">
+          <span className="inline-block rounded-full border border-emerald-400/25 bg-emerald-500/10 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-emerald-300">
+            Account Ready
+          </span>
+          <h2 className="text-2xl text-white font-bold mt-2 mb-1">
             Employee Created!
           </h2>
           <p className="text-slate-400 text-sm mb-6">
@@ -346,30 +342,30 @@ export default function AdminCreateEmployee() {
           </p>
 
           {/* Credentials box */}
-          <div className="bg-slate-900 border border-slate-600 rounded-3xl p-6 mb-6 text-left space-y-4">
+          <div className="bg-slate-950/75 border border-white/15 rounded-3xl p-5 mb-5 text-left space-y-3.5">
             <div>
-              <p className="text-slate-500 text-xs uppercase tracking-widest mb-1">
+              <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-widest mb-0.5">
                 Name
               </p>
-              <p className="text-white font-semibold">{created.name}</p>
+              <p className="text-white font-semibold text-sm">{created.name}</p>
             </div>
             <div>
-              <p className="text-slate-500 text-xs uppercase tracking-widest mb-1">
+              <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-widest mb-0.5">
                 Email
               </p>
-              <p className="text-blue-300">{created.email}</p>
+              <p className="text-cyan-300 text-sm">{created.email}</p>
             </div>
             <div>
-              <p className="text-slate-500 text-xs uppercase tracking-widest mb-1">
-                Department
+              <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-widest mb-0.5">
+                Department &amp; Role
               </p>
-              <p className="text-white">
+              <p className="text-slate-200 text-sm">
                 {created.department} — {created.designation}
               </p>
             </div>
-            <hr className="border-slate-700" />
+            <hr className="border-white/10" />
             <div>
-              <p className="text-slate-500 text-xs uppercase tracking-widest mb-1">
+              <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-widest mb-0.5">
                 Employee ID
               </p>
               <p className="text-2xl font-bold text-cyan-300 font-mono tracking-wider">
@@ -377,39 +373,45 @@ export default function AdminCreateEmployee() {
               </p>
             </div>
             <div>
-              <p className="text-slate-500 text-xs uppercase tracking-widest mb-1">
-                Password
+              <p className="text-slate-500 text-[10px] font-semibold uppercase tracking-widest mb-0.5">
+                Temporary Password
               </p>
-              <p className="text-2xl font-bold text-yellow-300 font-mono tracking-wider">
+              <p className="text-2xl font-bold text-amber-300 font-mono tracking-wider">
                 {created.password}
               </p>
             </div>
           </div>
 
-          <p className="text-red-400 text-xs mb-5">
-            ⚠️ Note this down now — the password won't be shown again.
+          <p className="text-amber-300/90 text-xs mb-5">
+            Save these credentials now — the temporary password is shown only once.
           </p>
 
           <div className="flex gap-3">
             <button
+              type="button"
               onClick={copyCredentials}
-              className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-3 rounded-2xl font-semibold transition cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-linear-to-r from-indigo-600 to-violet-500 hover:from-indigo-500 hover:to-violet-400 text-white py-3 rounded-2xl text-sm font-semibold shadow-lg shadow-indigo-500/20 transition cursor-pointer"
             >
-              {copied ? "✅ Copied!" : "📋 Copy Credentials"}
+              <Copy size={15} />
+              <span>{copied ? "Copied!" : "Copy"}</span>
             </button>
             <button
+              type="button"
               onClick={() => setCreated(null)}
-              className="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 rounded-2xl font-semibold transition cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-linear-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 text-white py-3 rounded-2xl text-sm font-semibold shadow-lg shadow-emerald-500/20 transition cursor-pointer"
             >
-              ➕ Add Another
+              <UserPlus size={15} />
+              <span>Add Another</span>
             </button>
           </div>
 
           <button
+            type="button"
             onClick={() => navigate("/attendance-sheet")}
-            className="w-full mt-3 bg-slate-700 hover:bg-slate-600 text-white py-3 rounded-2xl font-semibold transition cursor-pointer"
+            className="w-full mt-3 inline-flex items-center justify-center gap-2 border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 py-3 rounded-2xl text-sm font-semibold transition cursor-pointer"
           >
-            ← Back to Dashboard
+            <ArrowLeft size={16} />
+            <span>Back to Dashboard</span>
           </button>
         </div>
       </div>
@@ -418,129 +420,161 @@ export default function AdminCreateEmployee() {
 
   // ── Render: form ───────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-900 p-6">
-      <div className="max-w-2xl mx-auto">
+    <div className="min-h-screen bg-transparent px-4 py-6 pb-20 sm:px-6">
+      <div className="max-w-3xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl text-white font-bold">Create Employee</h1>
-            <p className="text-slate-400 mt-1">
-              Fill the form — ID and password will be auto-generated
-            </p>
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-4xl border border-white/15 bg-linear-to-r from-white/8 via-white/5 to-indigo-500/10 px-6 py-5 shadow-2xl backdrop-blur-2xl">
+          <div className="flex items-center gap-3.5">
+            <button
+              type="button"
+              onClick={() => navigate("/attendance-sheet")}
+              className="flex h-11 items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-4 text-sm font-semibold text-slate-200 backdrop-blur-xl transition hover:border-cyan-400/40 hover:bg-white/10 hover:text-white cursor-pointer"
+            >
+              <ArrowLeft size={18} />
+              <span>Dashboard</span>
+            </button>
+            <div>
+              <span className="inline-block rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-indigo-300">
+                Admin Onboarding
+              </span>
+              <h1 className="mt-1 text-2xl sm:text-3xl text-white font-bold">
+                Create Employee
+              </h1>
+            </div>
           </div>
-          <button
-            onClick={() => navigate("/attendance-sheet")}
-            className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2.5 rounded-xl text-sm font-semibold transition cursor-pointer border border-slate-700"
-          >
-            ← Back
-          </button>
+          <p className="text-xs text-slate-400">
+            ID &amp; password are auto-generated
+          </p>
         </div>
 
-        <div className="bg-slate-800 border border-slate-700 rounded-3xl p-8 space-y-6">
+        <div className="relative overflow-hidden bg-linear-to-br from-white/8 via-white/5 to-slate-900/60 border border-white/15 rounded-4xl p-6 sm:p-8 shadow-2xl backdrop-blur-2xl space-y-5">
           {error && (
-            <div className="bg-red-500/10 border border-red-500/30 text-red-300 p-4 rounded-2xl text-sm text-center">
+            <div className="bg-rose-500/15 border border-rose-500/30 text-rose-300 p-4 rounded-2xl text-sm text-center">
               {error}
             </div>
           )}
 
           {/* Name */}
           <div>
-            <label className="text-slate-300 text-sm mb-2 block">
-              Full Name <span className="text-red-400">*</span>
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+              Full Name <span className="text-rose-400">*</span>
             </label>
-            <input
-              type="text"
-              placeholder="e.g. Gurbhej Singh"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              className="w-full p-4 rounded-2xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 outline-none focus:border-blue-500 transition"
-            />
+            <div className="relative">
+              <UserRound
+                size={18}
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="text"
+                placeholder="e.g. Gurbhej Singh"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full py-3.5 pl-11 pr-4 rounded-2xl bg-slate-950/75 border border-white/15 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400 transition"
+              />
+            </div>
           </div>
 
-          {/* Email */}
-          <div>
-            <label className="text-slate-300 text-sm mb-2 block">
-              Email Address <span className="text-red-400">*</span>
-            </label>
-            <input
-              type="email"
-              placeholder="employee@company.com"
-              value={form.email}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              className="w-full p-4 rounded-2xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 outline-none focus:border-blue-500 transition"
-            />
-          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Email */}
+            <div>
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+                Email Address <span className="text-rose-400">*</span>
+              </label>
+              <div className="relative">
+                <Mail
+                  size={18}
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="email"
+                  placeholder="employee@company.com"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full py-3.5 pl-11 pr-4 rounded-2xl bg-slate-950/75 border border-white/15 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400 transition"
+                />
+              </div>
+            </div>
 
-          {/* Phone */}
-          <div>
-            <label className="text-slate-300 text-sm mb-2 block">
-              Phone <span className="text-slate-500 text-xs">(optional)</span>
-            </label>
-            <input
-              type="tel"
-              placeholder="+91 9876543210"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              className="w-full p-4 rounded-2xl bg-slate-900 border border-slate-700 text-white placeholder-slate-500 outline-none focus:border-blue-500 transition"
-            />
+            {/* Phone */}
+            <div>
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
+                Phone <span className="text-slate-500 normal-case">(optional)</span>
+              </label>
+              <div className="relative">
+                <Phone
+                  size={18}
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+                <input
+                  type="tel"
+                  placeholder="+91 9876543210"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className="w-full py-3.5 pl-11 pr-4 rounded-2xl bg-slate-950/75 border border-white/15 text-sm text-white placeholder-slate-500 outline-none focus:border-cyan-400 transition"
+                />
+              </div>
+            </div>
           </div>
 
           {/* Department + Designation */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="text-slate-300 text-sm mb-2 block">
-                Department <span className="text-red-400">*</span>
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
+                Department <span className="text-rose-400">*</span>
               </label>
-              <select
+              <StylishSelect
                 value={form.department}
-                onChange={(e) =>
-                  setForm({ ...form, department: e.target.value })
-                }
-                className="w-full p-4 rounded-2xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-blue-500 transition"
-              >
-                {DEPARTMENTS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+                options={DEPARTMENTS}
+                onChange={(nextDept) => {
+                  const roles = DEPARTMENT_ROLES[nextDept] || [];
+                  const nextRole = roles.includes(form.designation)
+                    ? form.designation
+                    : roles[0] || "";
+                  setForm({
+                    ...form,
+                    department: nextDept,
+                    designation: nextRole,
+                  });
+                }}
+              />
             </div>
             <div>
-              <label className="text-slate-300 text-sm mb-2 block">
-                Designation <span className="text-red-400">*</span>
+              <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
+                Job Role <span className="text-rose-400">*</span>
               </label>
-              <select
+              <StylishSelect
                 value={form.designation}
-                onChange={(e) =>
-                  setForm({ ...form, designation: e.target.value })
+                options={DEPARTMENT_ROLES[form.department] || DEPARTMENT_ROLES.IT}
+                onChange={(nextRole) =>
+                  setForm({ ...form, designation: nextRole })
                 }
-                className="w-full p-4 rounded-2xl bg-slate-900 border border-slate-700 text-white outline-none focus:border-blue-500 transition"
-              >
-                {DESIGNATIONS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
           {/* Role */}
           <div>
-            <label className="text-slate-300 text-sm mb-2 block">Role</label>
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-2 block">
+              Access Role
+            </label>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { v: "employee", l: "Employee", e: "👤" },
-                { v: "hr", l: "HR", e: "🧑‍💼" },
-                { v: "admin", l: "Admin", e: "🔑" },
-              ].map(({ v, l, e }) => (
+                { v: "employee", l: "Employee", icon: <UserRound size={18} /> },
+                { v: "hr", l: "HR", icon: <BriefcaseBusiness size={18} /> },
+                { v: "admin", l: "Admin", icon: <ShieldUser size={18} /> },
+              ].map(({ v, l, icon }) => (
                 <button
                   key={v}
+                  type="button"
                   onClick={() => setForm({ ...form, role: v })}
-                  className={`py-3 rounded-2xl text-sm font-semibold border transition cursor-pointer flex flex-col items-center gap-1 ${form.role === v ? "bg-blue-600 border-blue-500 text-white" : "bg-slate-900 border-slate-700 text-slate-400 hover:border-blue-500"}`}
+                  className={`py-3 rounded-2xl text-xs font-semibold border transition cursor-pointer flex flex-col items-center gap-1.5 ${
+                    form.role === v
+                      ? "bg-linear-to-br from-blue-600/35 to-cyan-500/25 border-cyan-400 text-white shadow-lg shadow-cyan-500/15"
+                      : "bg-slate-950/60 border-white/10 text-slate-400 hover:border-white/25 hover:text-white"
+                  }`}
                 >
-                  <span>{e}</span>
-                  {l}
+                  {icon}
+                  <span>{l}</span>
                 </button>
               ))}
             </div>
@@ -548,46 +582,52 @@ export default function AdminCreateEmployee() {
 
           {/* CV Upload */}
           <div>
-            <label className="text-slate-300 text-sm mb-2 block">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
               CV / Resume{" "}
-              <span className="text-slate-500 text-xs">
+              <span className="text-slate-500 normal-case">
                 (optional, PDF max 5MB)
               </span>
             </label>
-            <input
-              type="file"
-              accept=".pdf,application/pdf"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                if (!file) {
-                  setCvFile("");
-                  setCvFileName("");
-                  return;
-                }
-                if (!isPdfFile(file)) {
-                  setError("CV / Resume must be a PDF file");
-                  setCvFile("");
-                  setCvFileName("");
-                  e.target.value = "";
-                  return;
-                }
-                if (file.size > 5 * 1024 * 1024) {
-                  setError("CV must be 5MB or smaller");
-                  e.target.value = "";
-                  return;
-                }
-                try {
-                  setCvFile(await fileToDataUrl(file));
-                  setCvFileName(file.name);
-                  setError("");
-                } catch {
-                  setError("Could not read CV file");
-                }
-              }}
-              className="w-full rounded-2xl border border-slate-700 bg-slate-900 p-4 text-sm text-slate-300 file:mr-4 file:rounded-xl file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:font-semibold file:text-white hover:file:bg-blue-700"
-            />
+            <div className="relative">
+              <FileText
+                size={18}
+                className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="file"
+                accept=".pdf,application/pdf"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) {
+                    setCvFile("");
+                    setCvFileName("");
+                    return;
+                  }
+                  if (!isPdfFile(file)) {
+                    setError("CV / Resume must be a PDF file");
+                    setCvFile("");
+                    setCvFileName("");
+                    e.target.value = "";
+                    return;
+                  }
+                  if (file.size > 5 * 1024 * 1024) {
+                    setError("CV must be 5MB or smaller");
+                    e.target.value = "";
+                    return;
+                  }
+                  try {
+                    setCvFile(await fileToDataUrl(file));
+                    setCvFileName(file.name);
+                    setError("");
+                  } catch {
+                    setError("Could not read CV file");
+                  }
+                }}
+                className="w-full rounded-2xl border border-white/15 bg-slate-950/75 py-3 pl-11 pr-4 text-xs text-slate-300 file:mr-3 file:rounded-xl file:border-0 file:bg-linear-to-r file:from-blue-600 file:to-cyan-500 file:px-3.5 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:opacity-90 cursor-pointer"
+              />
+            </div>
             {cvFileName && (
-              <p className="mt-2 text-xs text-blue-300 truncate">
+              <p className="mt-1.5 text-xs text-cyan-300 truncate">
                 {cvFileName}
               </p>
             )}
@@ -595,38 +635,41 @@ export default function AdminCreateEmployee() {
 
           {/* Face Capture (optional) */}
           <div>
-            <label className="text-slate-300 text-sm mb-2 block">
+            <label className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 block">
               Face Photo{" "}
-              <span className="text-slate-500 text-xs">
+              <span className="text-slate-500 normal-case">
                 (optional — can be added later via profile)
               </span>
             </label>
 
             {!showCamera && !capturedImage && (
               <button
+                type="button"
                 onClick={() => {
                   setShowCamera(true);
                   setBorderStatus("idle");
                   setFaceMsg("Position your face in the oval");
                 }}
-                className="w-full py-4 rounded-2xl border border-dashed border-slate-600 text-slate-400 hover:border-blue-500 hover:text-blue-400 transition text-sm cursor-pointer"
+                className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl border border-dashed border-white/20 bg-slate-950/40 text-slate-300 hover:border-cyan-400/60 hover:text-cyan-300 transition text-sm font-medium cursor-pointer"
               >
-                📷 Open Camera to Capture Face
+                <Camera size={18} />
+                <span>Open Camera to Capture Face</span>
               </button>
             )}
 
             {capturedImage && (
-              <div className="flex items-center gap-4 bg-slate-900 border border-green-500/30 rounded-2xl p-4">
+              <div className="flex items-center gap-4 bg-slate-950/70 border border-emerald-400/30 rounded-2xl p-4">
                 <img
                   src={capturedImage}
                   alt="captured"
-                  className="w-16 h-16 rounded-xl object-cover border border-slate-700"
+                  className="w-16 h-16 rounded-xl object-cover border border-white/15"
                 />
                 <div className="flex-1">
-                  <p className="text-green-300 text-sm font-semibold">
-                    ✅ Face captured
+                  <p className="text-emerald-300 text-sm font-semibold">
+                    Face captured
                   </p>
                   <button
+                    type="button"
                     onClick={() => {
                       setCapturedImage(null);
                       setBorderStatus("idle");
@@ -682,22 +725,24 @@ export default function AdminCreateEmployee() {
 
                 <div className="flex gap-3">
                   <button
+                    type="button"
                     onClick={() => {
                       setBorderStatus("scanning");
                       setFaceMsg("Scanning...");
                       captureFace();
                     }}
                     disabled={!cameraReady || borderStatus === "scanning"}
-                    className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
+                    className="bg-linear-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 disabled:opacity-50 text-white px-6 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
                   >
                     {borderStatus === "scanning" ? "Checking..." : "Capture"}
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setShowCamera(false);
                       setBorderStatus("idle");
                     }}
-                    className="bg-slate-700 hover:bg-slate-600 text-white px-6 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
+                    className="border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 px-6 py-2.5 rounded-xl text-sm font-semibold cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -707,11 +752,14 @@ export default function AdminCreateEmployee() {
           </div>
 
           {/* Info box */}
-          <div className="bg-blue-500/10 border border-blue-500/20 rounded-2xl p-4 text-sm text-blue-300">
-            🔐 <span className="font-semibold">Employee ID</span> and{" "}
-            <span className="font-semibold">Password</span> will be
-            auto-generated and shown on the next screen. You can also note them
-            down to give to the employee directly.
+          <div className="flex items-start gap-3 bg-cyan-500/10 border border-cyan-400/25 rounded-2xl p-4 text-xs leading-relaxed text-cyan-100/90">
+            <LockKeyhole size={17} className="mt-0.5 shrink-0 text-cyan-300" />
+            <p>
+              <span className="font-semibold text-white">Employee ID</span> and{" "}
+              <span className="font-semibold text-white">Password</span> will be
+              auto-generated and shown on the next screen so you can share them
+              with the employee directly.
+            </p>
           </div>
 
           {/* Submit */}
@@ -719,7 +767,7 @@ export default function AdminCreateEmployee() {
             text={loading ? "Creating..." : "Create Employee →"}
             onClick={handleSubmit}
             disabled={loading}
-            className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white py-4 rounded-2xl font-bold transition cursor-pointer"
+            className="w-full bg-linear-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 disabled:opacity-50 disabled:cursor-not-allowed text-white py-4 rounded-2xl font-bold shadow-lg shadow-cyan-500/20 transition cursor-pointer"
           />
         </div>
       </div>

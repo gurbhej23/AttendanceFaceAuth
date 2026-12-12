@@ -27,12 +27,19 @@ export default function EmailOtpVerification() {
     loading?: boolean;
   } | null>(null);
 
+  const attendanceMarkedToday =
+    localStorage.getItem("attendance_marked_today") === "true";
+
   useEffect(() => {
     if (!employeeId || employeeId === "undefined") {
       localStorage.clear();
       navigate("/", { replace: true });
+      return;
     }
-  }, [employeeId, navigate]);
+    if (attendanceMarkedToday) {
+      navigate("/verify-pin", { replace: true });
+    }
+  }, [employeeId, attendanceMarkedToday, navigate]);
 
   const sendOtp = useCallback(async () => {
     setSending(true);
@@ -55,8 +62,8 @@ export default function EmailOtpVerification() {
   }, [employeeId]);
 
   useEffect(() => {
-    if (employeeId) void sendOtp();
-  }, [employeeId, sendOtp]);
+    if (employeeId && !attendanceMarkedToday) void sendOtp();
+  }, [employeeId, attendanceMarkedToday, sendOtp]);
 
   const verifyOtp = async () => {
     const code = otp.trim();
@@ -113,7 +120,7 @@ export default function EmailOtpVerification() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center overflow-hidden bg-linear-to-br from-[#020617] via-[#0f172a] to-[#111827] p-6">
+    <div className="flex min-h-screen items-center justify-center overflow-hidden bg-transparent p-6">
       {overlay && (
         <MessageOverlay
           title={overlay.title}

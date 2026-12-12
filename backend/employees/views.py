@@ -50,13 +50,12 @@ FACE_DUPLICATE_THRESHOLD = 0.35
 
 
 def employee_attendance_marked_today(employee_id: str) -> bool:
-    """True when the employee already has a check-in for today (IST)."""
+    """True when the employee already has an attendance record for today (IST)."""
     today = datetime.now(IST).strftime("%Y-%m-%d")
     return (
         AttendanceRecord.objects(
             employee_id=employee_id,
             date=today,
-            check_in_time__ne=None,
         ).count()
         > 0
     )
@@ -766,6 +765,49 @@ def register_employee(request):
 
     except Exception as e:
         traceback.print_exc()
+        return Response(
+            {"success": False, "error": str(e)},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+
+# ─── Set Attendance PIN ────────────────────────────────────────────────────────
+
+
+@api_view(["POST"])
+def set_attendance_pin(request):
+    try:
+        employee = getattr(request, "user", None)
+        if not getattr(employee, "is_authenticated", False):
+            emp_id = str(request.data.get("employee_id", "")).strip()
+            employee = find_employee(emp_id) if emp_id else None
+
+        if not employee:
+            return Response(
+                {"success": False, "error": "Employee not found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        pin = str(request.data.get("pin", "")).strip()
+        pin_error = validate_attendance_pin(pin)
+        if pin_error:
+            return Response(
+                {"success": False, "error": pin_error},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        employee.attendance_pin_hash = hash_attendance_pin(pin)
+        employee.save()
+
+        return Response(
+            {
+                "success": True,
+                "message": "Attendance PIN saved",
+                "has_attendance_pin": True,
+            }
+        )
+    except Exception as e:
+        logger.exception("Set attendance PIN failed: %s", e)
         return Response(
             {"success": False, "error": str(e)},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,

@@ -345,7 +345,7 @@ export default function VerifyFace() {
           : "text-white";
 
   return (
-    <div className="min-h-screen bg-black flex flex-col items-center justify-center p-5">
+    <div className="min-h-screen bg-slate-950/40 flex flex-col items-center justify-center p-5">
       {overlay && (
         <MessageOverlay
           title={overlay.title}

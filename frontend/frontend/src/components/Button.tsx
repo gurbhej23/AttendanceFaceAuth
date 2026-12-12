@@ -20,7 +20,7 @@ export default function Button({
             type={type}
             onClick={onClick}
             disabled={disabled}
-            className={` rounded-2xl font-semibold transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+            className={`cursor-pointer rounded-2xl font-semibold transition duration-200 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
         >
             {text}
         </button>
