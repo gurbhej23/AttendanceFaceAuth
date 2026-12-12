@@ -241,17 +241,28 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = int(
     os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(15 * 1024 * 1024))
 )
 
-# Cloudinary configuration (Only active in production / Render)
-if _IS_RENDER:
+# Cloudinary configuration (active whenever credentials are configured)
+_CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "").strip()
+_CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "").strip()
+_CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "").strip()
+
+if _CLOUDINARY_CLOUD_NAME and _CLOUDINARY_API_KEY and _CLOUDINARY_API_SECRET:
     INSTALLED_APPS.extend([
         "cloudinary_storage",
         "cloudinary",
     ])
     CLOUDINARY_STORAGE = {
-        "CLOUD_NAME": os.getenv("CLOUDINARY_CLOUD_NAME", ""),
-        "API_KEY": os.getenv("CLOUDINARY_API_KEY", ""),
-        "API_SECRET": os.getenv("CLOUDINARY_API_SECRET", ""),
+        "CLOUD_NAME": _CLOUDINARY_CLOUD_NAME,
+        "API_KEY": _CLOUDINARY_API_KEY,
+        "API_SECRET": _CLOUDINARY_API_SECRET,
     }
-    DEFAULT_FILE_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"
+    STORAGES = {
+        "default": {
+            "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+        },
+    }
 
 
