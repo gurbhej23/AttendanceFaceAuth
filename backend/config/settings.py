@@ -241,12 +241,23 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = int(
     os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(15 * 1024 * 1024))
 )
 
-# Cloudinary configuration (active whenever credentials are configured)
+# Cloudinary configuration (active whenever credentials and package are available)
+import importlib.util
+
 _CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "").strip()
 _CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "").strip()
 _CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "").strip()
+_HAS_CLOUDINARY = (
+    importlib.util.find_spec("cloudinary_storage") is not None
+    and importlib.util.find_spec("cloudinary") is not None
+)
 
-if _CLOUDINARY_CLOUD_NAME and _CLOUDINARY_API_KEY and _CLOUDINARY_API_SECRET:
+if (
+    _HAS_CLOUDINARY
+    and _CLOUDINARY_CLOUD_NAME
+    and _CLOUDINARY_API_KEY
+    and _CLOUDINARY_API_SECRET
+):
     INSTALLED_APPS.extend([
         "cloudinary_storage",
         "cloudinary",
